@@ -1,135 +1,702 @@
 <!DOCTYPE html>
-<html lang="en" data-level="medium">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NetSentry: which program is behind every connection</title>
-<meta name="description" content="A side panel for Windows 11 that names the program behind every network connection, points out mining pools and blocks programs. Free and open source.">
-<meta property="og:title" content="NetSentry: which program is behind every connection">
-<meta property="og:description" content="A side panel for Windows 11 that names the program behind every network connection, points out mining pools and blocks programs. Free and open source.">
+<title>NetSentry: know who your computer is talking to</title>
+<meta name="description" content="NetSentry shows which program is behind every network connection on Windows, tells you when one looks like a miner, and blocks it on your word.">
+<meta name="theme-color" content="#050505">
+<meta property="og:title" content="NetSentry">
+<meta property="og:description" content="Know who your computer is talking to.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://partilian.github.io/netsentry/">
 <meta property="og:image" content="https://partilian.github.io/netsentry/panel-dark.png">
-<meta name="theme-color" content="#09090b">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='none' stroke='%23fff' stroke-width='2.4'%3E%3Crect width='26' height='26' rx='6' fill='%2309090b' stroke='none'/%3E%3Ccircle cx='13' cy='13' r='9.4'/%3E%3Cpath d='M13 13V6'/%3E%3Ccircle cx='17' cy='9' r='2.6' fill='%2334c759' stroke='none'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Crect width='9' height='9' fill='%23000'/%3E%3Cg fill='%23f0ebe4'%3E%3Ccircle cx='4.5' cy='1' r='.42'/%3E%3Ccircle cx='2.5' cy='1.5' r='.42'/%3E%3Ccircle cx='1.4' cy='3' r='.42'/%3E%3Ccircle cx='1' cy='4.5' r='.42'/%3E%3Ccircle cx='1.4' cy='6' r='.42'/%3E%3Ccircle cx='2.5' cy='7.4' r='.42'/%3E%3Ccircle cx='4.5' cy='8' r='.42'/%3E%3Ccircle cx='6.5' cy='7.4' r='.42'/%3E%3Ccircle cx='7.6' cy='6' r='.42'/%3E%3Ccircle cx='8' cy='4.5' r='.42'/%3E%3C/g%3E%3Ccircle cx='6.3' cy='2.7' r='1.1' fill='%23ff8b3d'/%3E%3C/svg%3E">
+<style>
+:root {
+  --night: #020202; --sand: #d8d0c7; --dust: #a49c93; --line: #35322f; --stone: #1f1e1d; --pebble: #2b2a28;
+  --ember: #ff8b3d; --panel: #0d0c0b; --bone: #f0ebe4;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --edge: clamp(18px, 5.6vw, 82px);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; background: var(--night); }
+body { margin: 0; color: var(--sand); font: 400 18px/1.55 "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: clip; }
+/* film grain over everything */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: 5; pointer-events: none; opacity: .085; will-change: transform;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .85 0 0 0 0 .8 0 0 0 0 .75 0 0 0 2.4 -1.15'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 var(--edge); }
+a { color: inherit; text-decoration-color: var(--ember); text-decoration-thickness: 1px; text-underline-offset: 5px; }
+a:hover { color: var(--ember); }
+button { font: inherit; color: inherit; cursor: pointer; }
+code { font-family: var(--mono); font-size: .9em; }
+:focus-visible { outline: 2px solid var(--ember); outline-offset: 4px; border-radius: 4px; }
+p { margin: 0 0 1em; }
+h2 { font-weight: 400; font-size: clamp(44px, 8.2vw, 112px); line-height: .98; letter-spacing: -.05em; margin: 0; text-wrap: balance; }
+section, section.wrap { padding-top: clamp(110px, 15vw, 210px); }
+.beside { margin: 26px 0 0 min(42%, 420px); max-width: 25em; font-size: clamp(18px, 1.6vw, 21px); line-height: 1.45; }
+.round { display: grid; place-items: center; width: clamp(118px, 12.5vw, 172px); aspect-ratio: 1; border-radius: 50%; border: 0; background: var(--pebble); color: var(--bone); font-size: 17px; line-height: 1.25; text-align: center; text-decoration: none; transition: background .25s, color .25s, transform .25s; padding: 12px; }
+.round:hover { background: var(--ember); color: #1a0d04; transform: scale(1.05); }
+.round.hot { background: var(--ember); color: #1a0d04; }
+.round.hot:hover { background: var(--bone); }
+
+/* fixed corners */
+.logo { position: absolute; z-index: 7; left: var(--edge); top: 36px; }
+.logo svg { display: block; height: 36px; width: auto; max-width: 48vw; }
+.open { position: fixed; z-index: 7; right: var(--edge); top: 32px; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 24px; border: 0; border-radius: 30px; background: var(--pebble); color: var(--bone); font-size: 16px; }
+.open:hover { background: var(--ember); color: #1a0d04; }
+.open::before { content: ""; width: 14px; height: 9px; border: solid currentColor; border-width: 1.5px 0; }
+dialog { position: fixed; inset: 0 0 0 auto; width: min(480px, 100vw); height: 100dvh; max-height: none; max-width: none; margin: 0; border: 0; padding: 108px var(--edge) 40px; background: var(--stone); color: var(--sand); overflow-y: auto; }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+dialog[open] { animation: slide .35s cubic-bezier(.2, .8, .2, 1); }
+@keyframes slide { from { transform: translateX(60px); opacity: 0; } }
+dialog a { display: block; font-size: clamp(34px, 5vw, 46px); letter-spacing: -.035em; line-height: 1.32; text-decoration: none; }
+dialog .away { margin-top: 34px; padding-top: 24px; border-top: 1px solid var(--line); }
+dialog .away a { font-size: 20px; letter-spacing: 0; line-height: 1.9; }
+dialog button { position: absolute; right: var(--edge); top: 32px; min-height: 46px; padding: 0 24px; border: 0; border-radius: 30px; background: var(--pebble); color: var(--bone); font-size: 16px; }
+
+/* the first screen */
+.hero { position: relative; height: 100svh; min-height: 620px; max-height: 1180px; overflow: hidden; }
+.hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ip { position: absolute; left: 0; top: 0; z-index: 1; font: 650 clamp(15px, 1.7vw, 22px)/1 var(--mono); color: var(--ember); white-space: nowrap; will-change: transform; }
+.holder { position: absolute; z-index: 3; left: 0; top: 37%; display: flex; align-items: center; gap: 22px; padding: 14px 14px 14px var(--edge); background: var(--pebble); border-radius: 0 60px 60px 0; color: var(--bone); font-size: 17px; line-height: 1.25; }
+.holder b { font: 650 17px/1.25 var(--mono); }
+.holder span { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: var(--ember); }
+.pitch { position: absolute; z-index: 3; right: var(--edge); top: 25%; width: min(290px, 25vw); font-size: clamp(18px, 1.65vw, 23px); line-height: 1.32; color: var(--bone); }
+.pitch svg { display: block; width: 24px; margin-bottom: 22px; }
+.pitch p { margin-bottom: 26px; }
+.tape { overflow: hidden; white-space: nowrap; user-select: none; }
+.tape > div { display: inline-flex; will-change: transform; }
+.hero .tape { position: absolute; z-index: 2; left: 0; right: 0; bottom: clamp(26px, 6vh, 70px); }
+h1 { margin: 0; font: inherit; letter-spacing: inherit; }
+.hero .tape { font-size: clamp(88px, 15.5vw, 252px); line-height: 1.12; letter-spacing: -.055em; color: var(--sand); }
+.tape span { padding-right: .22em; }
+
+/* the list that opens */
+.list { margin-top: clamp(50px, 7vw, 96px); border-bottom: 1px solid var(--line); }
+.list details { border-top: 1px solid var(--line); }
+.list summary { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: clamp(18px, 2.6vw, 36px) 0; cursor: pointer; list-style: none; font-size: clamp(30px, 5.3vw, 72px); line-height: 1.06; letter-spacing: -.045em; transition: color .2s; }
+.list summary::-webkit-details-marker { display: none; }
+.list summary:hover { color: var(--bone); }
+.plus { position: relative; flex: none; width: clamp(42px, 4.2vw, 58px); aspect-ratio: 1; border-radius: 50%; background: var(--ember); }
+.plus::before, .plus::after { content: ""; position: absolute; left: 50%; top: 50%; width: 34%; height: 2px; margin: -1px 0 0 -17%; background: #1a0d04; transition: transform .25s; }
+.plus::after { transform: rotate(90deg); }
+details[open] .plus::after { transform: rotate(0); }
+.list details > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 30px; align-items: start; padding: 4px 90px 46px 0; font-size: clamp(18px, 1.7vw, 22px); line-height: 1.5; }
+.list details p { margin: 0; }
+.list details svg { height: clamp(70px, 8vw, 116px); width: auto; }
+
+/* words that light up */
+.manifest { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px 70px; align-items: end; }
+.manifest p { margin: 0; font-size: clamp(29px, 4.5vw, 62px); line-height: 1.12; letter-spacing: -.04em; }
+.manifest i { font-style: normal; transition: opacity .3s; }
+
+/* the demo */
+.stage { position: relative; height: clamp(300px, 34vw, 440px); margin-top: 44px; overflow: hidden; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nodes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 clamp(8px, 3vw, 40px); text-align: center; }
+.nodes b { display: block; font: 650 clamp(15px, 1.7vw, 19px)/1.3 var(--mono); color: var(--bone); }
+.nodes .state { display: block; font: 15px/1.5 var(--mono); color: var(--dust); margin-bottom: 14px; }
+.nodes .master .state { color: var(--ember); }
+.acts { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.act { min-height: 46px; padding: 6px 20px; font-size: 16px; line-height: 1.2; background: none; border: 1px solid #4a4642; border-radius: 30px; transition: background .2s, color .2s; }
+.act:hover:not(:disabled) { background: var(--ember); border-color: var(--ember); color: #1a0d04; }
+.act[aria-pressed=true] { background: var(--pebble); }
+.act:disabled { opacity: .35; cursor: default; }
+.why { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 34px 70px; align-items: start; padding-top: clamp(50px, 6vw, 84px); }
+.now { font-size: clamp(27px, 3.4vw, 44px); line-height: 1.12; letter-spacing: -.035em; margin: 0; min-height: 4.6em; }
+.now em { font-style: normal; color: var(--ember); }
+.term { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; font: 13.7px/1.65 var(--mono); overflow: hidden; color: var(--bone); }
+.term pre { margin: 0; padding: 17px 19px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+
+/* a column of dots is a fiftieth of a percent */
+.times { margin-top: clamp(50px, 7vw, 96px); --u: clamp(7px, 1.02vw, 13px); }
+.times > div { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--u) * 37) 3.4em; gap: 0 36px; align-items: center; padding: clamp(15px, 2vw, 27px) 0; border-top: 1px solid var(--line); font-size: clamp(27px, 3.7vw, 50px); line-height: 1.1; letter-spacing: -.04em; transition: color .2s; }
+.times > div:last-child { border-bottom: 1px solid var(--line); }
+.times > div:hover { color: var(--bone); }
+.times output { text-align: right; font-variant-numeric: tabular-nums; }
+.bar { position: relative; height: calc(var(--u) * 3); }
+.bar::before, .bar i { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at center, var(--c) 33%, transparent 38%) 0 0 / var(--u) var(--u); }
+.bar::before { --c: #1f1c1a; }
+.bar i { --c: var(--ember); right: auto; width: calc(var(--n) * var(--u)); }
+.run i { animation: grow calc(var(--n) * .06s) steps(var(--n)) both; }
+@keyframes grow { from { width: 0; } }
+.note { max-width: 42em; color: var(--dust); font-size: 17px; margin: 30px 0 0; }
+
+/* screens that move with the page */
+.film { overflow: hidden; background: transparent; }
+.film > div { display: flex; gap: 34px; width: max-content; margin-bottom: 34px; will-change: transform; }
+.card { width: clamp(320px, 41vw, 620px); aspect-ratio: 1.42; display: grid; place-items: center; background: var(--back); overflow: hidden; }
+.card img { display: block; width: 87%; height: auto; border-radius: 10px; box-shadow: 0 18px 40px rgb(0 0 0 / .3); }
+
+.words blockquote { margin: 0; font-size: clamp(34px, 5.8vw, 82px); line-height: 1.05; letter-spacing: -.048em; }
+.words blockquote::before { content: "What Windows will tell you"; display: inline-block; width: 50%; min-width: 9em; vertical-align: .55em; font-size: 18px; letter-spacing: 0; line-height: 1.3; color: var(--dust); }
+.words figcaption { margin-top: 34px; display: flex; align-items: center; gap: 18px; }
+.words figure { margin: 0; }
+.words figcaption svg { width: 62px; height: 62px; padding: 15px; border-radius: 50%; background: var(--ember); }
+.words figcaption small { display: block; font-size: 16px; color: var(--dust); }
+
+.install { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 50px 80px; }
+.install > div { position: sticky; top: 110px; align-self: start; }
+.install h2, .plain h2 { font-size: clamp(42px, 6vw, 84px); }
+.install > div p { margin: 28px 0 0; }
+.steps { counter-reset: s; list-style: none; margin: 0; padding: 0; }
+.steps > li { counter-increment: s; margin-bottom: 52px; }
+.steps h3 { margin: 0 0 4px; font-size: 30px; font-weight: 400; letter-spacing: -.03em; color: var(--bone); }
+.steps h3::before { content: counter(s) ". "; color: var(--ember); }
+.steps p { color: var(--dust); margin: 0 0 16px; }
+.code { position: relative; }
+.code pre { padding-right: 92px; }
+.copy { position: absolute; right: 9px; top: 8px; min-height: 32px; padding: 3px 14px; font-size: 13px; line-height: 1; background: var(--pebble); border: 0; border-radius: 20px; color: var(--bone); }
+.copy:hover { background: var(--ember); color: #1a0d04; }
+
+.compare { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 56px; font: clamp(12.5px, 1.4vw, 17px)/1.5 var(--mono); }
+.compare th { text-align: left; font-weight: 400; padding: 0 16px 16px 0; color: var(--dust); }
+.compare td { padding: 11px 16px 11px 0; border-top: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; color: var(--dust); }
+.compare td + td { color: var(--bone); } .compare th + th { color: var(--ember); }
+.compare tbody tr:hover td + td { color: var(--ember); }
+.plain { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 40px 80px; }
+.plain p { font-size: clamp(18px, 1.6vw, 21px); }
+.plain ul { padding: 0; margin: 10px 0 0; list-style: none; font-size: clamp(19px, 1.9vw, 25px); letter-spacing: -.015em; }
+.plain li { padding: 13px 0; border-top: 1px solid var(--line); }
+
+/* the end */
+footer { position: relative; margin-top: clamp(120px, 16vw, 230px); background: var(--stone); overflow: hidden; border-radius: 50% 50% 0 0 / 70px 70px 0 0; }
+footer .wrap { padding-top: clamp(100px, 12vw, 170px); }
+footer .line { position: relative; border-bottom: 1px solid #45413d; margin: clamp(40px, 6vw, 80px) 0 clamp(50px, 5vw, 70px); }
+footer .line .round { position: absolute; right: 9%; top: 0; transform: translateY(-50%); }
+footer .line .round:hover { transform: translateY(-50%) scale(1.05); }
+.pills { display: flex; flex-wrap: wrap; gap: 12px; }
+.pills a { display: grid; place-items: center; min-height: 58px; padding: 0 34px; border: 1px solid #4a4642; border-radius: 40px; text-decoration: none; }
+.pills a:hover { background: var(--ember); border-color: var(--ember); color: #1a0d04; }
+.last { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 30px; color: var(--dust); font-size: 17px; padding: clamp(50px, 6vw, 84px) 0 40px; }
+#end { display: block; width: 100%; height: auto; }
+
+.holder svg { width: 34px; } .holder span { transition: background .4s; }
+.card.tall { width: clamp(220px, 25vw, 380px); aspect-ratio: auto; } .card.tall img { width: auto; max-width: 78%; max-height: 88%; border-radius: 8px; }
+
+/* a copy of the panel, in its own colors */
+.panel { width: min(340px, 100%); justify-self: end; min-height: 440px; padding: 12px 10px 16px 14px; border: 1px solid #404040; border-radius: 10px; background: linear-gradient(rgb(32 32 32 / 0), #202020 150px), linear-gradient(100deg, rgb(62 180 110 / .3), rgb(40 140 220 / .3)), #202020; color: #f3f3f3; font: 13px/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; box-shadow: 0 30px 60px rgb(0 0 0 / .5); }
+.panel.alarm { background-image: linear-gradient(rgb(32 32 32 / 0), #202020 150px), linear-gradient(100deg, rgb(230 70 70 / .36), rgb(190 60 170 / .36)); }
+.panel header { display: flex; align-items: center; gap: 10px; height: 30px; font-size: 17px; font-weight: 600; } .panel header i { width: 10px; height: 10px; border-radius: 50%; background: #3eb46e; } .panel.alarm header { color: #ff7a70; } .panel.alarm header i { background: #e64646; }
+.panel .speeds { display: grid; grid-template-columns: 1fr 1fr; margin: 4px 0; font-size: 12px; color: #b6b6b6; } .panel .speeds b { display: block; font-size: 18px; font-weight: 600; color: #f3f3f3; }
+.panel .count { padding: 6px 0 5px; font-size: 12px; color: #b6b6b6; } .panel .app + .count { padding-top: 14px; }
+.panel .app { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; min-height: 46px; padding: 4px 8px 4px 12px; border-radius: 5px; } .panel .app b { font-size: 14px; font-weight: 600; } .panel small { font-size: 12px; color: #b6b6b6; } .panel .w { text-align: right; font-weight: 600; } .panel .high .w, .panel .reason { color: #ff7a70; }
+.panel .high { background: linear-gradient(90deg, rgb(230 70 70 / .2), rgb(230 70 70 / .03)); } .panel .to { padding: 6px 8px 6px 24px; margin-top: 2px; border-radius: 5px; } .panel .reason { padding: 5px 8px 8px 24px; }
+.panel button { grid-row: 1 / 3; grid-column: 2; min-height: 28px; padding: 3px 10px; border: 0; border-radius: 4px; background: #333; font-size: 13px; } .panel button:hover { background: #444; } .panel button + small { grid-column: 1; }
+.toast { display: flex; gap: 14px; max-width: 430px; margin-top: 34px; padding: 16px 18px; border: 1px solid #4a4642; border-radius: 9px; background: var(--stone); color: var(--bone); font: 14.5px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; animation: slide .35s cubic-bezier(.2, .8, .2, 1); } .toast[hidden] { display: none; } .toast i { flex: none; width: 20px; height: 20px; border-radius: 50%; background: #e64646; } .toast b { display: block; font-weight: 600; } .toast span { color: var(--dust); }
+
+@media (max-width: 900px) {
+  .why, .install, .plain { grid-template-columns: minmax(0, 1fr); }
+  .install > div { position: static; }
+  .now { min-height: 4.5em; }
+  .manifest { grid-template-columns: minmax(0, 1fr); }
+  .manifest .round { justify-self: end; }
+  .list details > div { grid-template-columns: minmax(0, 1fr); padding-right: 0; }
+  .times > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .times .bar { grid-column: 1 / -1; grid-row: 2; margin-top: 14px; }
+  .times { --u: calc((100vw - 2 * var(--edge)) / 37.2); }
+}
+@media (max-width: 680px) {
+  body { font-size: 17px; }
+  .logo { top: 28px; } .open, dialog button { top: 22px; }
+  .hero { max-height: 860px; }
+  .holder { top: auto; bottom: 37%; padding: 9px 9px 9px var(--edge); gap: 14px; font-size: 15px; }
+  .holder b { font-size: 15px; } .holder span { width: 46px; height: 46px; } 
+  .pitch { top: auto; bottom: 26%; right: var(--edge); left: var(--edge); width: auto; display: none; }
+  .hero .round { position: absolute; }
+  .beside { margin-left: 22%; }
+  .acts { flex-direction: column; align-items: stretch; } .act { font-size: 14px; padding: 6px 4px; }
+  .term { font-size: 12.5px; }
+  .panel { justify-self: center; }
+  .words blockquote::before { width: 100%; margin-bottom: 14px; }
+  .pills a { flex: 1 1 40%; padding: 0 14px; }
+  footer .line .round { right: 0; }
+  .film > div { gap: 18px; margin-bottom: 18px; }
+}
+.say { display: none; }
+@media (max-width: 680px) { .say { display: block; padding-top: 44px; font-size: 24px; line-height: 1.28; letter-spacing: -.02em; color: var(--bone); } .say .round { margin: 28px 0 0 auto; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .run i, dialog[open] { animation: none; } }
+</style>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-<div class="top"><div class="wrap">
-  <a class="brand" href="./"><svg viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="13" cy="13" r="11.4"/><path d="M13 13V4.5" stroke-linecap="round"/><circle cx="17.6" cy="8.6" r="2.6" fill="var(--a)" stroke="none"/></svg>NetSentry</a>
-  <a class="pill" href="https://github.com/partilian/netsentry/releases/latest">v0.4.0</a>
-  <nav aria-label="Main"><a href="#demo">Demo</a><a href="#features">Features</a><a href="#commands">Commands</a><a href="install.html">Install guide</a></nav>
-  <a class="button quiet" href="https://github.com/partilian/netsentry"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>GitHub</a>
-</div></div>
-<main id="main">
-<div class="hero">
-  <div class="wrap">
-    <h1>Know which program is behind every connection</h1>
-    <p class="lead">NetSentry is a side panel for Windows. It names the program that talks to each address, shows how fast, and tells you when one looks like a miner. You can block it right there.</p>
-    <div class="row"><a class="button" href="https://github.com/partilian/netsentry/releases/download/v0.4.0/netsentry-0.4.0-x86_64-windows.zip">Download for Windows</a><a class="button quiet" href="install.html">Install guide</a></div>
-    <p class="fine">Version 0.4.0, 3.2 MB. Windows 11, 64-bit. Free and open source.</p>
-  </div>
-  <div class="stage" aria-hidden="true"><div class="tilt">
-    <div class="sheet"><div class="bar"><i></i><i></i><i></i>netsentry connections</div><pre class="console"><u>RISK    PROGRAM             PID    DIR  LOCAL             REMOTE              STATE</u>
-<em>MEDIUM</em>  tool.exe            5120   out  10.0.0.5:50177    198.51.100.20:3333  established
--       browser.exe         8812   out  10.0.0.5:50210    192.0.2.23:443      established
--       browser.exe         8812   out  10.0.0.5:50211    192.0.2.19:443      established
--       browser.exe         8812   out  10.0.0.5:50214    192.0.2.13:443      established
--       mail.exe            2204   out  10.0.0.5:50031    192.0.2.60:993      established
--       music.exe           6616   out  10.0.0.5:50302    192.0.2.90:443      established
--       sshd.exe            3040   in   10.0.0.5:22       192.0.2.77:51544    established</pre></div>
-    <div class="sheet"><div class="bar"><i></i><i></i><i></i>netsentry ports</div><pre class="console"><u>REACHABLE FROM  PROTO  LOCAL            PROGRAM       PID</u>
-network         TCP    0.0.0.0:22       sshd.exe      3040
-network         TCP    0.0.0.0:445      System        4
-network         UDP    0.0.0.0:5353     browser.exe   8812
-network         UDP    0.0.0.0:51820    vpn.exe       1980
-this computer   TCP    127.0.0.1:5432   postgres.exe  7004
-this computer   TCP    127.0.0.1:8080   server.exe    9120</pre></div>
-    <div class="sheet"><div class="panel" style="width:372px" inert></div></div>
-  </div></div>
-</div>
-
-<section id="demo"><div class="wrap demo">
-  <div>
-    <h2>One glance tells you if something is wrong</h2>
-    <p>A thin strip stays at the right edge of the screen and shows the state by its color. A click opens the panel. Try the three states:</p>
-    <div class="dock" role="radiogroup" aria-label="State of the panel">
-      <label style="--x:#34c759;--y:#288cdc"><input type="radio" name="state" value="calm"><span>All calm</span></label>
-      <label style="--x:#f2b01e;--y:#f06e3c"><input type="radio" name="state" value="medium" checked><span>Suspicious</span></label>
-      <label style="--x:#e84545;--y:#be3caa"><input type="radio" name="state" value="high"><span>Miner</span></label>
+<a class="logo" href="#top" aria-label="NetSentry, top of the page"><svg id="logo" viewBox="0 0 236 42" aria-hidden="true"></svg></a>
+<button class="open" type="button" id="open" aria-haspopup="dialog">Menu</button>
+<dialog id="menu" aria-label="Menu">
+  <button type="button" id="close">Close</button>
+  <nav>
+    <a href="#demo">Raise an alarm</a>
+    <a href="#cost">What it costs</a>
+    <a href="#install">Install</a>
+    <a href="guide.html">User guide</a>
+    <div class="away">
+      <a href="https://github.com/partilian/netsentry">Source code</a>
+      <a href="https://github.com/partilian/netsentry/releases">Releases</a>
+      <a href="https://github.com/partilian/netsentry/issues">Report a problem</a>
     </div>
-    <p class="explain" aria-live="polite"></p>
+  </nav>
+</dialog>
+
+<main id="top">
+  <div class="hero">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <span class="ip" id="ip" aria-hidden="true">updater-helper.exe</span>
+    <div class="holder" aria-hidden="true"><div>The panel says<br><b id="verdict"></b></div><span id="lamp"><svg data-icon="radar" viewBox="0 0 44 44"></svg></span></div>
+    <div class="pitch">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4l15 15M19 6v13H6"/></svg>
+      <p>NetSentry shows which program is behind every network connection on Windows, and tells you when one looks like a miner.</p>
+      <button class="round plug" type="button">Block it</button>
+    </div>
+    <h1 class="tape" aria-label="Know who your computer is talking to"><div data-tape="-1" aria-hidden="true"></div></h1>
   </div>
-  <div class="screen"><div class="panel"><noscript><p style="padding:16px">The demo needs JavaScript. <a href="panel-dark.png">Here is a picture.</a></p></noscript></div><p class="note">A copy of the panel for this page. Click a program to see its addresses. All programs and addresses are invented.</p></div>
-</div></section>
+  <div class="wrap say"><p>NetSentry shows which program is behind every network connection on Windows, and tells you when one looks like a miner.</p><button class="round plug" type="button">Block it</button></div>
 
-<section id="features"><div class="wrap">
-  <div class="head"><h2>It watches. It does not get in the way.</h2><p>NetSentry changes nothing until you tell it to. Your data stays on your computer.</p></div>
-  <div class="bento">
-    <div class="tile wide glow"><h3>A service that never sleeps</h3><p>It starts with Windows, like the panel, and sees short connections and their bytes too. The panel reads from it and needs no special rights.</p>
-      <div class="art"><div class="nodes">
-        <div><div class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg></div>Programs<small>and Windows</small></div><i class="wire"></i>
-        <div><div class="node on"><svg viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="13" cy="13" r="11.4"/><path d="M13 13V4.5" stroke-linecap="round"/><circle cx="17.6" cy="8.6" r="2.6" fill="var(--a)" stroke="none"/></svg></div>Service<small>collects</small></div><i class="wire"></i>
-        <div><div class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></div>Panel<small>shows</small></div>
-      </div></div></div>
-    <div class="tile"><h3>Miners stand out</h3><p>The service sees the names that programs look up through Windows, and knows the domains of common pools.</p>
-      <div class="art"><ul class="signs"><li>Address of a known pool<span class="h">high risk</span></li><li>The same, on a web port<span class="m">medium risk</span></li><li>Port 3333, 4444, 5555 or 14444<span class="m">medium risk</span></li></ul></div></div>
-    <div class="tile full"><div><h3>Windows tells you, once</h3><p>A notification names the program and the reason, and a click on it opens the connection. If you know the program, choose <b>Trust</b> and it stays quiet. Windows asks for your permission, so a program cannot quietly trust itself.</p></div>
-      <div class="toast" role="img" aria-label="Example of a notification: Looks like a miner, updater-helper.exe"><i></i><div><strong>Looks like a miner: updater-helper.exe</strong><span>Address of mining pool xmr.example.net.</span></div></div></div>
-    <div class="tile full"><div><h3>Block a program, and change your mind</h3><p>Click a connection, then <b>Block program</b>. The Windows Firewall stops everything the program sends and receives, and open IPv4 connections close at once. Windows asks for your permission each time, so no other program can quietly use NetSentry for it. One more click undoes it.</p></div>
-      <ul class="signs" aria-label="Example of blocked programs"><li><span>old-miner.exe<small>C:\Program Files\Example</small></span><span class="chip">Unblock</span></li><li><span>telemetry.exe<small>C:\Games\Launcher</small></span><span class="chip">Unblock</span></li></ul></div>
-    <div class="tile"><h3>Traffic by program</h3><p>Bytes sent and received, TCP and UDP, for each program and each connection.</p>
-      <div class="art"><div class="bars" aria-hidden="true"><div><span>browser.exe</span><span>1.6 MB/s</span><i style="--w:100%"></i></div><div><span>music.exe</span><span>41 KB/s</span><i style="--w:34%"></i></div><div><span>updater-helper.exe</span><span>2.9 KB/s</span><i style="--w:15%"></i></div><div><span>mail.exe</span><span>1.2 KB/s</span><i style="--w:9%"></i></div></div></div></div>
-    <div class="tile wide"><h3>Light enough to forget</h3><p>Measured on one computer. Yours will differ.</p>
-      <div class="art"><div class="facts"><div><strong>0.35%</strong><span>of the processor for the service at 120 MB/s</span></div><div><strong>0.03%</strong><span>of the processor for it in ordinary use</span></div><div><strong>0.5%</strong><span>of the processor for the open panel</span></div><div><strong>0</strong><span>requests that the service and the panel send to the internet</span></div></div></div></div>
-  </div>
-</div></section>
+  <section class="wrap">
+    <h2>A name for every address</h2>
+    <p class="beside">A service watches the network all the time. A thin strip at the edge of the screen shows the state by its color, and one click shows who is talking.</p>
+    <div class="list">
+      <details name="what" open><summary>Spots miners<span class="plus"></span></summary><div><svg data-icon="pick" viewBox="0 0 44 40" aria-hidden="true"></svg><p>It knows common mining pools and the ports they like, and it sees the names that programs look up through Windows. So a pool is recognized by any of its servers.</p></div></details>
+      <details name="what"><summary>Tells you once<span class="plus"></span></summary><div><svg data-icon="bell" viewBox="0 0 44 40" aria-hidden="true"></svg><p>Windows shows a notification with the program and the reason, and a click opens the connection. You hear about the same program again only if it gets worse, or after a calm hour.</p></div></details>
+      <details name="what"><summary>Blocks on your word<span class="plus"></span></summary><div><svg data-icon="stop" viewBox="0 0 44 40" aria-hidden="true"></svg><p>One button stops a program with the Windows Firewall, and one more undoes it. NetSentry never blocks anything by itself, and Windows asks for your permission each time.</p></div></details>
+      <details name="what"><summary>Learns whom you trust<span class="plus"></span></summary><div><svg data-icon="check" viewBox="0 0 44 40" aria-hidden="true"></svg><p>Tell it once that a program is fine, and it stays quiet about it. Only an administrator can change that list, so a program cannot quietly trust itself.</p></div></details>
+      <details name="what"><summary>Counts every byte<span class="plus"></span></summary><div><svg data-icon="bars" viewBox="0 0 44 40" aria-hidden="true"></svg><p>Sent and received, TCP and UDP, for each program and each connection. The bytes of programs that run for seconds count too.</p></div></details>
+      <details name="what"><summary>Keeps it to itself<span class="plus"></span></summary><div><svg data-icon="crate" viewBox="0 0 44 40" aria-hidden="true"></svg><p>The service and the panel send nothing to the network. No account, no cloud, nothing to sign up for. The source code is open.</p></div></details>
+    </div>
+  </section>
 
-<section id="commands"><div class="wrap">
-  <div class="head"><h2>Prefer a terminal?</h2><p>The same program has commands for a quick look or for a script.</p></div>
-  <dl class="cmds">
-    <div><dt>netsentry connections</dt><dd>TCP connections with program, PID, direction, state and path.</dd></div>
-    <div><dt>netsentry ports</dt><dd>Open ports, and whether they listen beyond this computer.</dd></div>
-    <div><dt>netsentry check</dt><dd>Only connections to mining pools. Exits with 3 if there are any.</dd></div>
-    <div><dt>netsentry traffic</dt><dd>Bytes per program over a few seconds. Needs administrator rights.</dd></div>
-    <div><dt>netsentry watch</dt><dd>What the service reports, once a second. Add <code>--json</code> for scripts.</dd></div>
-    <div><dt>netsentry block FILE</dt><dd>Blocks all connections of a program. Needs administrator rights.</dd></div>
-    <div><dt>netsentry unblock FILE</dt><dd>Lets it use the network again. Needs administrator rights.</dd></div>
-    <div><dt>netsentry blocked</dt><dd>The programs that NetSentry has blocked.</dd></div>
-    <div><dt>netsentry trust FILE</dt><dd>No alarm for a program any more. Needs administrator rights.</dd></div>
-    <div><dt>netsentry untrust FILE</dt><dd>Risky connections of the program cause an alarm again. Needs administrator rights.</dd></div>
-    <div><dt>netsentry trusted</dt><dd>The programs that you trust.</dd></div>
-    <div><dt>netsentry service status</dt><dd>Whether the service is running.</dd></div>
-  </dl>
-</div></section>
+  <section class="wrap manifest">
+    <p id="manifest">Your computer talks to dozens of addresses while you read this. Most of them are fine. One day a fan gets loud for no reason, and you want to know which program it is and who it is talking to. NetSentry already wrote both down.</p>
+    <a class="round" href="guide.html">Read the guide</a>
+  </section>
 
-<section id="install"><div class="wrap">
-  <div class="head"><h2>Three steps to install</h2></div>
-  <ol class="steps">
-    <li><h3>Download and unpack</h3><p>Everything is in one zip file, with no installer.</p><a class="button" href="https://github.com/partilian/netsentry/releases/download/v0.4.0/netsentry-0.4.0-x86_64-windows.zip">Download 0.4.0</a></li>
-    <li><h3>Install the service</h3><p>Open a terminal as administrator in the unpacked folder and run:</p><div class="code"><pre tabindex="0"><code>.\netsentry.exe service install</code></pre></div></li>
-    <li><h3>Start the panel</h3><p>A thin strip appears at the right edge of the screen. Click it.</p><div class="code"><pre tabindex="0"><code>.\netsentry-panel.exe</code></pre></div></li>
-  </ol>
-  <p class="after">The <a href="install.html">install guide</a> also covers checking the file, building from Git, updating and removing.</p>
-</div></section>
+  <section class="wrap" id="demo">
+    <h2>Raise an alarm</h2>
+    <p class="beside">Three invented programs. Connect one to a mining pool and see what the panel makes of it. This runs in your browser with the rules and the wording of NetSentry.</p>
+    <div class="stage"><canvas id="sky2" aria-hidden="true"></canvas></div>
+    <div class="nodes" id="nodes"></div>
+    <div class="why">
+      <div>
+        <p class="now" id="now" role="status"></p>
+        <div class="toast" id="toast" hidden><i></i><div><b></b><span></span></div></div>
+      </div>
+      <div class="panel" id="panel"></div>
+    </div>
+  </section>
 
-<section id="questions"><div class="wrap">
-  <div class="head"><h2>Questions</h2></div>
-  <div class="faq">
-    <details><summary>Does it block anything?</summary><p>Only what you tell it to. It never blocks a program by itself, and Windows asks for your permission each time. It does not touch firewall rules that it has not made.</p></details>
-    <details><summary>Will it bother me with notifications?</summary><p>It announces each program once, and again only if the risk grows or after the program has been calm for an hour. Programs that you trust or have blocked are not announced. Notifications come while the panel runs, and it starts with Windows unless you turn that off.</p></details>
-    <details><summary>Does it send my data anywhere?</summary><p>No. The service and the panel send nothing to the network. One option of the commands, <code>--resolve-pools</code>, asks your DNS server about known pools, and only if you add it.</p></details>
-    <details><summary>Why does Windows warn about an unknown publisher?</summary><p>The programs are not signed. You can compare the SHA-256 of the file with the one on the release page, or build the programs yourself.</p></details>
-    <details><summary>Will it find every miner?</summary><p>No. The list of pools is short. A private pool or a proxy on an unusual port is not recognized, and neither is a program that looks names up on its own, for example over HTTPS.</p></details>
-    <details><summary>Who can see my connections?</summary><p>People who are logged on to the same computer can read what the service reports, for all its users. It cannot be opened over the network.</p></details>
-    <details><summary>What is missing?</summary><p>Countries of addresses and history are not written yet. It is an early version that has been tried on one computer.</p></details>
-  </div>
-</div></section>
+  <section class="wrap" id="cost">
+    <h2>What does it cost?</h2>
+    <p class="beside">A share of the processor, measured on one computer. A column of dots is a fiftieth of a percent.</p>
+    <div class="times" id="times">
+      <div><span>Strip, all calm</span><div class="bar" style="--n:0"></div><output>0%</output></div>
+      <div><span>Service, ordinary day</span><div class="bar" style="--n:2"><i></i></div><output>0.03%</output></div>
+      <div><span>Service at 12 MB/s</span><div class="bar" style="--n:7"><i></i></div><output>0.13%</output></div>
+      <div><span>Service at 120 MB/s</span><div class="bar" style="--n:18"><i></i></div><output>0.35%</output></div>
+      <div><span>Open panel</span><div class="bar" style="--n:25"><i></i></div><output>0.5%</output></div>
+    </div>
+    <p class="note">Of all processor cores together. The service needs a few megabytes of memory, the panel about fifty. Your computer will differ.</p>
+  </section>
 
-<section class="end"><div class="wrap"><h2>See who is talking</h2><div class="row"><a class="button" href="https://github.com/partilian/netsentry/releases/download/v0.4.0/netsentry-0.4.0-x86_64-windows.zip">Download for Windows</a><a class="button quiet" href="https://github.com/partilian/netsentry"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>Source code</a></div></div></section>
+  <section class="film" aria-label="Screens">
+    <div data-film="-1">
+      <div class="card" style="--back:#d8d0c7"><img src="images/connections.svg" alt="Terminal: every connection with its program" loading="lazy"></div>
+      <div class="card tall" style="--back:#e3b48d"><img src="images/panel-programs.png" alt="The panel with two suspicious programs on top" loading="lazy"></div>
+      <div class="card" style="--back:#b9b2aa"><img src="images/block.svg" alt="Terminal: a program is blocked and unblocked" loading="lazy"></div>
+      <div class="card tall" style="--back:#e8dccb"><img src="images/panel-details.png" alt="Details of a connection, with buttons to block or trust the program" loading="lazy"></div>
+      <div class="card" style="--back:#c4b8ab"><img src="images/traffic.svg" alt="Terminal: traffic by program" loading="lazy"></div>
+    </div>
+    <div data-film="1">
+      <div class="card" style="--back:#e3b48d"><img src="images/check.svg" alt="Terminal: only the suspicious connections" loading="lazy"></div>
+      <div class="card tall" style="--back:#d8d0c7"><img src="images/panel-lists.png" alt="Blocked and trusted programs in the panel" loading="lazy"></div>
+      <div class="card" style="--back:#e8dccb"><img src="images/trust.svg" alt="Terminal: a program is trusted" loading="lazy"></div>
+      <div class="card" style="--back:#b9b2aa"><img src="images/ports.svg" alt="Terminal: open ports" loading="lazy"></div>
+      <div class="card" style="--back:#c4b8ab"><img src="images/refused.svg" alt="Terminal: a part of Windows cannot be blocked" loading="lazy"></div>
+    </div>
+  </section>
+
+  <section class="wrap words">
+    <figure>
+      <blockquote>Looks like a miner: updater-helper.exe</blockquote>
+      <figcaption><svg data-icon="radar" viewBox="0 0 44 44" aria-hidden="true"></svg><div>A notification<small>one click away from the reason</small></div></figcaption>
+    </figure>
+  </section>
+
+  <section class="wrap install" id="install">
+    <div>
+      <h2>Three steps, no installer</h2>
+      <p>The <a href="guide.html">user guide</a> explains every one of them, with screens.</p>
+      <p class="note">For Windows 11, 64-bit, 3.2 MB. The programs are not signed, so Windows may warn about an unknown publisher; the <a href="https://github.com/partilian/netsentry/releases/latest">release page</a> lists the checksum. You can also <a href="guide.html#build-it-from-git">build it from Git</a>.</p>
+    </div>
+    <ol class="steps">
+      <li>
+        <h3>Download and unpack</h3><p>In PowerShell, or with the <a href="https://github.com/partilian/netsentry/releases/latest">zip file</a> from the release page. Choose a folder that can stay.</p>
+        <div class="term code"><pre>Invoke-WebRequest https://github.com/partilian/netsentry/releases/download/v0.4.0/netsentry-0.4.0-x86_64-windows.zip -OutFile netsentry.zip
+Expand-Archive netsentry.zip .
+cd netsentry-0.4.0-x86_64-windows</pre></div>
+      </li>
+      <li>
+        <h3>Install the service</h3><p>In a terminal opened as administrator, in the same folder.</p>
+        <div class="term code"><pre>.\netsentry.exe service install</pre></div>
+      </li>
+      <li>
+        <h3>Start the panel</h3><p>A thin strip appears at the right edge of the screen. From now on it starts with Windows, which you can turn off.</p>
+        <div class="term code"><pre>.\netsentry-panel.exe</pre></div>
+      </li>
+    </ol>
+  </section>
+
+  <section class="wrap">
+    <h2>Or just ask</h2>
+    <p class="beside">Every question has a command, for a quick look or for a script.</p>
+    <table class="compare">
+      <thead><tr><th scope="col">You wonder</th><th scope="col">You type</th></tr></thead>
+      <tbody>
+        <tr><td>Who is connected?</td><td>netsentry connections</td></tr>
+        <tr><td>Is there a miner?</td><td>netsentry check</td></tr>
+        <tr><td>Who uses the network so much?</td><td>netsentry traffic</td></tr>
+        <tr><td>Which ports are open to others?</td><td>netsentry ports</td></tr>
+        <tr><td>How do I stop this program?</td><td>netsentry block FILE</td></tr>
+        <tr><td>How do I let it go on?</td><td>netsentry unblock FILE</td></tr>
+        <tr><td>What does the service see right now?</td><td>netsentry watch --json</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="wrap plain">
+    <div>
+      <h2>Before you rely on it</h2>
+      <p style="margin-top:30px">NetSentry is young and has been tried on one computer. Its list of pools is short: a private pool or a proxy on an unusual port is not recognized. It does not replace an antivirus.</p>
+      <p>Found something? <a href="https://github.com/partilian/netsentry/issues">Open an issue</a>, and leave out addresses that you do not want to make public.</p>
+    </div>
+    <div>
+      <p>Not there yet:</p>
+      <ul><li>Countries of addresses</li><li>History of the last days</li><li>Your own pools in the service</li><li>Signed programs</li><li>Windows on ARM</li></ul>
+    </div>
+  </section>
 </main>
-<footer class="wrap"><span>&copy; 2026 partilian. GPL, version 2 or later.</span><span><a href="https://github.com/partilian/netsentry">Source code</a><a href="https://github.com/partilian/netsentry/issues">Report a problem</a><a href="install.html">Install guide</a></span></footer>
-<script src="site.js"></script>
+
+<footer>
+  <div class="wrap">
+    <h2>See who is talking</h2>
+    <div class="line"><a class="round hot" href="#install">Install it</a></div>
+    <div class="pills">
+      <a href="https://github.com/partilian/netsentry">GitHub</a>
+      <a href="guide.html">User guide</a>
+      <a href="https://github.com/partilian/netsentry/releases/latest">Latest release</a>
+    </div>
+    <div class="last"><span>Free software, GPL 2 or later</span><span>Version 0.4.0</span></div>
+  </div>
+  <svg id="end" aria-hidden="true"></svg>
+</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+
+/* ---- pictures made of dots ---- */
+const LETTERS = {
+  n: ["", "", "", "#####.", "######", "##..##", "##..##", "##..##", "##..##"], e: ["", "", "", ".#####.", "##...##", "#######", "##.....", "##...##", ".#####."],
+  t: ["", ".##..", ".##..", "#####", ".##..", ".##..", ".##..", ".##..", "..###"], s: ["", "", "", ".#####", "##....", ".####.", "....##", "....##", "#####."],
+  r: ["", "", "", "##.##", "#####", "###..", "##...", "##...", "##..."], y: ["", "", "", "##..##", "##..##", "##..##", "##..##", ".#####", "....##", "....##", "#####."],
+};
+const WORD = Array.from({ length: 11 }, (_, y) => [..."netsentry"].map(l => (LETTERS[l][y] || "").padEnd(LETTERS[l][3].length, ".")).join(".."));
+const circle = (x, y, r, a = 1, hot) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"${a < 1 ? ` opacity="${a.toFixed(2)}"` : ""}${hot ? ' fill="#ff8b3d"' : ""}/>`;
+$("logo").innerHTML = `<g fill="#f5f2ec">${WORD.map((r, y) => [...r].map((c, x) => c === "#" ? circle(x * 3.4 + 2, y * 3.4 + 4, 1.35) : "").join("")).join("")}</g>`;
+const ICONS = {
+  radar: ["...#####...", ".##.....##.", ".#...#..o#.", "#....#..oo#", "#....#....#", "#....#....#", "#.........#", "#.........#", ".#.......#.", ".##.....##.", "...#####..."],
+  pick: ["..#####....", ".##...###..", "........##.", ".......#.#.", "......#...#", ".....#....#", "....#.....#", "...#...oo..", "..#...oooo.", ".#....oooo."],
+  bell: ["....#...oo.", "..#####.oo.", ".#######...", ".#######...", ".#######...", ".#######...", ".#######...", "#########..", "...........", "...###....."],
+  stop: ["...#####...", ".##.....##.", ".#.....oo#.", "#.....oo..#", "#....oo...#", "#...oo....#", "#..oo.....#", ".#oo.....#.", ".##.....##.", "...#####..."],
+  check: ["..........o", ".........oo", "........oo.", "#######oo..", "#o....oo...", "#oo..oo.#..", "#.oooo..#..", "#..oo...#..", "#.......#..", "#########.."],
+  bars: ["........oo.", "........oo.", "........oo.", "....##..oo.", "....##..oo.", "....##..oo.", "##..##..oo.", "##..##..oo.", "##..##..oo.", "##..##..oo."],
+  crate: ["...#####...", "..#.....#..", "..#.....#..", "..#.....#..", "###########", "#####o#####", "####ooo####", "#####o#####", "#####o#####", "###########"],
+};
+for (const svg of document.querySelectorAll("[data-icon]")) {
+  const onEmber = svg.closest(".holder, figcaption");
+  svg.innerHTML = `<g fill="${onEmber ? "#1a0d04" : "#f5f2ec"}">${ICONS[svg.dataset.icon].map((r, y) => [...r].map((c, x) => c === "." ? "" : circle(x * 4 + 2, y * 4 + 2, 1.55, 1, c === "o" && !onEmber)).join("")).join("")}</g>`;
+}
+{
+  // the word once more, large, and running out of the page
+  const K = 2, w = WORD[0].length, W = w * K + 10, H = 11 * K + 8;
+  let dots = "";
+  for (let x = 0; x < w * K; x++) {
+    let last = -1;
+    for (let y = 0; y < 11 * K; y++) if (WORD[y / K | 0][x / K | 0] === "#") { dots += circle((x + 5.5) * 10, (y + .5) * 10, 3.7); last = y; }
+    const n = last < 0 ? 0 : (Math.sin(x * 12.9898) * 43758.5453 % 1 + 1) % 1 * 9 | 0;
+    for (let i = 1; i <= n; i++) dots += circle((x + 5.5) * 10, (last + i + .5) * 10, 3.3, .8 * (1 - i / (n + 1)));
+  }
+  $("end").setAttribute("viewBox", `0 0 ${W * 10} ${H * 10}`);
+  $("end").innerHTML = `<g fill="#f5f2ec">${dots}</g>`;
+}
+
+/* ---- drawing with dots of a temperature from bone (0) to ember (1) ---- */
+const chance = s => () => (s = s * 16807 % 2147483647) / 2147483647;
+const HEATS = 12, TAU = Math.PI * 2;
+class Dots {
+  constructor(canvas) {
+    this.canvas = canvas; this.g = canvas.getContext("2d"); this.seen = true;
+    new IntersectionObserver(e => { this.seen = e.at(-1).isIntersecting; }).observe(canvas);
+    this.size();
+  }
+  size() {
+    const w = this.w = this.canvas.clientWidth, h = this.h = this.canvas.clientHeight, k = this.k = Math.min(devicePixelRatio || 1, 1.75);
+    if (!w) return;
+    const P = this.P = this.pitch(w, h);
+    this.C = Math.ceil(w / P); this.R = Math.ceil(h / P);
+    this.canvas.width = w * k; this.canvas.height = h * k; this.g.setTransform(k, 0, 0, k, 0, 0);
+    this.stamps = Array.from({ length: HEATS + 1 }, (_, i) => {
+      const s = document.createElement("canvas"), q = s.width = s.height = Math.ceil(P * k) + 2, c = s.getContext("2d"), t = i / HEATS;
+      c.fillStyle = `rgb(${240 + 15 * t},${235 - 96 * t},${228 - 167 * t})`; c.beginPath(); c.arc(q / 2, q / 2, P * k * .375, 0, TAU); c.fill(); return s;
+    });
+    this.layout(w, h);
+  }
+  dot(x, y, a, r = 1, heat = 0) {
+    if (a <= .02 || y > this.R || y < -1 || x < -1 || x > this.C) return;
+    const s = this.stamps[Math.round(heat * HEATS)], q = s.width / this.k * r;
+    this.g.globalAlpha = a > 1 ? 1 : a;
+    this.g.drawImage(s, (x + .5) * this.P - q / 2, (y + .5) * this.P - q / 2, q, q);
+  }
+  clear() { this.g.clearRect(0, 0, this.w, this.h + this.P); }
+}
+
+/* ---- the first screen: a radar that finds one program that does not belong ---- */
+let hunted = true; // the miner is there
+class Radar extends Dots {
+  pitch(w, h) { return w > 680 ? Math.max(8, Math.min(12, h / 82)) : w / 50; }
+  layout(w, h) {
+    const wide = w > 680, rnd = chance(11);
+    this.cx = Math.round(this.C * (wide ? .455 : .5)); this.cy = Math.round(this.R * (wide ? .43 : .34));
+    this.r = Math.round(Math.min(this.R * (wide ? .355 : .3), this.C * (wide ? .23 : .46)));
+    this.blips = [[.5, .62], [1.9, .78], [2.75, .42], [3.5, .7], [4.35, .5], [5.75, .3]].map(([a, d]) => ({ a, d, s: 1.1 + rnd() * .9 }));
+    this.rain = Array.from({ length: Math.round(this.C / 5) }, () => ({ x: rnd() * this.C | 0, y: rnd() * this.R * 1.4, v: 2 + rnd() * 4, n: 3 + rnd() * 9 | 0 }));
+    this.roots = Array.from({ length: this.C }, () => rnd() * rnd() * 6 | 0);
+    this.alarm ??= 1;
+  }
+  draw(dt, time) {
+    if (!this.w || !this.seen) return;
+    const { cx, cy, r, C, R } = this, jump = still.matches, ground = R - 3;
+    this.clear();
+    this.alarm = jump ? +hunted : Math.max(0, Math.min(1, this.alarm + (hunted ? dt * 1.4 : -dt * 1.1)));
+    const beam = jump ? 5.3 : time / 1500 % TAU, hot = this.alarm, pulse = jump ? 1 : .8 + .2 * Math.sin(time / 260);
+    // the miner sits in the upper right; it comes from outside and is thrown out again
+    const far = 1.25 - .67 * (1 - (1 - hot) ** 3), mx = cx + Math.cos(-.72) * r * far, my = cy + Math.sin(-.72) * r * far;
+    for (const d of this.rain) {
+      if (!jump) d.y += d.v * dt;
+      if (d.y - d.n > ground) { d.y = -Math.random() * 14; d.x = Math.random() * C | 0; }
+      for (let i = 0; i < d.n; i++) if (Math.hypot(d.x - cx, d.y - i - cy) > r + 1.5) this.dot(d.x, Math.floor(d.y) - i, .2 * (1 - i / d.n), .75);
+    }
+    for (let y = cy - r - 1; y <= cy + r + 1; y++) for (let x = cx - r - 1; x <= cx + r + 1; x++) {
+      const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy);
+      if (d > r + .5) continue;
+      const behind = ((beam - Math.atan2(dy, dx)) % TAU + TAU) % TAU, swept = Math.max(0, 1 - behind / 1.5) ** 1.6;
+      let a = .1 + .62 * swept, size = .8;
+      if (Math.abs(d - r) < .55) { a = .85; size = 1; }
+      else if (Math.abs(d - r * .62) < .5 || Math.abs(d - r * .28) < .5) a = Math.max(a, .34);
+      else if (dx === 0 || dy === 0) a = Math.max(a, .24);
+      for (const b of this.blips) {
+        const q = Math.hypot(dx - Math.cos(b.a) * r * b.d, dy - Math.sin(b.a) * r * b.d);
+        if (q < b.s) { a = .5 + .5 * Math.max(0, 1 - (((beam - b.a) % TAU + TAU) % TAU) / 4); size = 1.05; }
+      }
+      const near = Math.max(0, 1 - Math.hypot(x - mx, y - my) / (r * .5)) * hot;
+      this.dot(x, y, a + near * .45 * pulse, size, Math.min(1, near * 1.5));
+    }
+    const core = r > 20 ? 3.4 : 2.5;
+    for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) {
+      const q = Math.hypot(x, y);
+      if (q < core) this.dot(Math.round(mx) + x, Math.round(my) + y, hot, 1.08, 1);
+      else if (hot > .9 && Math.abs(q - core - 1.4) < .5) this.dot(Math.round(mx) + x, Math.round(my) + y, 1.1 * (1 - pulse) + .25, .8, 1);
+    }
+    for (let x = 0; x < C; x++) {
+      const near = Math.max(0, 1 - Math.abs(x - mx) / (r * 1.1)) * hot, n = this.roots[x];
+      this.dot(x, ground, .4 + .5 * near, .9, near);
+      for (let i = 1; i <= n; i++) this.dot(x, ground + i, (.2 + .3 * near) * (1 - i / (n + 1)), .78, near);
+    }
+    const label = $("ip"), half = label.offsetWidth / 2, mid = Math.max(half + 6, Math.min(this.w - half - 6, mx * this.P));
+    label.style.transform = `translate(${mid - half}px, ${(my - core - 2.4) * this.P - label.offsetHeight}px)`;
+    label.style.opacity = Math.max(0, hot * 2 - 1);
+  }
+}
+function hunt() {
+  for (const b of document.querySelectorAll(".plug")) b.textContent = hunted ? "Block it" : "Let a miner in";
+  $("verdict").textContent = hunted ? "looks like a miner" : "all calm";
+  $("lamp").style.background = hunted ? "" : "#d8d0c7";
+}
+for (const b of document.querySelectorAll(".plug")) b.onclick = () => { hunted = !hunted; hunt(); };
+hunt();
+
+/* ---- the demo: three programs with the rules of NetSentry ---- */
+const programs = [
+  { name: "browser.exe", down: 1640, up: 48, rows: ["192.0.2.23:443", "192.0.2.19:443", "192.0.2.13:443"] },
+  { name: "updater-helper.exe", down: 1.2, up: .4, rows: ["192.0.2.40:443"] },
+  { name: "music.exe", down: 41, up: .6, rows: ["192.0.2.90:443", "192.0.2.91:443"] },
+];
+const POOL = "203.0.113.7:10128", REASON = "Address of mining pool xmr.example.net";
+const speed = kb => kb >= 1000 ? `${(kb / 1024).toFixed(1)} MB/s` : kb >= 1 ? `${kb.toFixed(1)} KB/s` : `${Math.round(kb * 1024)} B/s`;
+const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const risky = p => !!p.pool && !p.blocked && !p.trusted;
+let hide;
+
+function act(p, what) {
+  let text;
+  if (what === "pool") {
+    p.pool = !p.pool;
+    if (!p.pool) text = `${p.name} has left the pool. <em>Its row is ordinary again.</em>`;
+    else if (p.blocked) text = `${p.name} tries to reach the pool. <em>The firewall does not let it out.</em>`;
+    else if (p.trusted) text = `${p.name} talks to a mining pool, but you trust it. <em>Nobody raises an alarm.</em>`;
+    else if (p.told) text = `${p.name} talks to a mining pool again. <em>The panel turns red, but you have been told already.</em>`;
+    else { text = `${p.name} talks to a mining pool. <em>Windows tells you, once.</em>`; p.told = true; notify(p); }
+  } else if (what === "block") {
+    p.blocked = !p.blocked;
+    text = p.blocked ? `${p.name} is cut off. <em>Its open connections closed at once.</em>` : `${p.name} may use the network again.`;
+  } else {
+    p.trusted = !p.trusted;
+    text = p.trusted ? `You trust ${p.name}. <em>It stays in the list, without an alarm.</em>` : `You no longer trust ${p.name}.`;
+  }
+  $("now").innerHTML = text;
+  render();
+}
+function notify(p) {
+  const toast = $("toast");
+  toast.querySelector("b").textContent = `Looks like a miner: ${p.name}`;
+  toast.querySelector("span").textContent = `${REASON}.`;
+  toast.hidden = false; clearTimeout(hide); hide = setTimeout(() => { toast.hidden = true; }, 9000);
+}
+for (const p of programs) {
+  const d = document.createElement("div");
+  d.innerHTML = `<b>${p.name}</b><span class="state"></span><div class="acts">${["pool", "block", "trust"].map(k => `<button class="act" type="button" data-do="${k}"></button>`).join("")}</div>`;
+  d.onclick = e => { const b = e.target.closest("[data-do]"); if (b) act(p, b.dataset.do); };
+  $("nodes").append(d); p.el = d;
+}
+function render() {
+  for (const p of programs) {
+    const label = { pool: p.pool ? "Leave the pool" : "Connect to a pool", block: p.blocked ? "Unblock" : "Block", trust: p.trusted ? "Stop trusting" : "Trust" };
+    for (const b of p.el.querySelectorAll("button")) {
+      const k = b.dataset.do;
+      b.textContent = label[k]; b.setAttribute("aria-label", `${label[k]}: ${p.name}`);
+      b.setAttribute("aria-pressed", !!p[{ pool: "pool", block: "blocked", trust: "trusted" }[k]]);
+      // as in the panel: there is nothing to trust while nothing is wrong
+      b.disabled = k === "trust" && !p.pool && !p.trusted;
+    }
+    p.el.className = risky(p) ? "master" : "";
+    p.el.querySelector(".state").textContent = p.blocked ? "blocked" : risky(p) ? "high risk" : p.trusted ? "trusted" : "fine";
+  }
+  const live = programs.filter(p => !p.blocked).sort((a, b) => risky(b) - risky(a) || b.down - a.down), alarm = live.some(risky);
+  const row = p => {
+    const rows = [...(p.pool ? [POOL] : []), ...p.rows], open = risky(p);
+    return `<div class="app${open ? " high" : ""}"><b>${p.name}</b><span data-kb="${p.down + p.up}"></span><small>${rows.length > 1 ? count(rows.length, "connection") : `→ ${rows[0]}`}</small><small class="w">${open ? "high risk" : p.trusted ? "trusted" : ""}</small></div>` +
+      (open ? rows.map((r, i) => `<div class="to${i ? "" : " high"}">→ ${r}</div>`).join("") + `<div class="reason">${REASON}</div>` : "");
+  };
+  const list = (title, all, word) => all.length ? `<div class="count">${count(all.length, title)}</div>` + all.map(p => `<div class="app"><b>${p.name}</b><button type="button" data-undo="${p.name}">${word}</button><small>C:\\Program Files\\Example</small></div>`).join("") : "";
+  $("panel").className = `panel${alarm ? " alarm" : ""}`;
+  $("panel").innerHTML = `<header><i></i>${alarm ? "Looks like a miner" : "All calm"}</header><div class="speeds"><div>Download<b data-kb="${live.reduce((n, p) => n + p.down, 0)}"></b></div><div>Upload<b data-kb="${live.reduce((n, p) => n + p.up, 0)}"></b></div></div>
+    <div class="count">${count(live.length, "program")}, ${count(live.reduce((n, p) => n + p.rows.length + !!p.pool, 0), "connection")}</div>${live.map(row).join("")}
+    ${list("blocked program", programs.filter(p => p.blocked), "Unblock")}${list("trusted program", programs.filter(p => p.trusted), "Stop trusting")}`;
+  tick();
+}
+$("panel").onclick = e => {
+  const b = e.target.closest("[data-undo]"); if (!b) return;
+  act(programs.find(p => p.name === b.dataset.undo), b.textContent === "Unblock" ? "block" : "trust");
+};
+function tick() { for (const x of $("panel").querySelectorAll("[data-kb]")) x.textContent = speed(x.dataset.kb * (.85 + Math.random() * .3)); }
+$("now").innerHTML = "Three programs, and nothing is wrong. <em>Connect one of them to a pool.</em>";
+render();
+setInterval(() => { if (!document.hidden && !still.matches) tick(); }, 1500);
+
+/* traffic as strands between each program below and the internet above */
+class Flow extends Dots {
+  pitch(w) { return w > 700 ? w / 104 : w / 45; }
+  layout() {
+    const rnd = chance(5), left = this.canvas.getBoundingClientRect().left, W = this.w > 700 ? 21 : 11;
+    this.columns = programs.map((p, i) => {
+      const b = p.el.getBoundingClientRect(), x = Math.round((b.left + b.width / 2 - left) / this.P - W / 2);
+      return Array.from({ length: W }, (_, c) => ({ x: x + c, y: rnd() * 60, v: 5 + rnd() * 9, n: 4 + rnd() * 12, up: c % 4 === 1, gap: rnd() }));
+    });
+    this.look = programs.map(() => ({ heat: 0, wall: 0 }));
+    this.top = Array.from({ length: this.C }, () => rnd() * 3 | 0);
+  }
+  draw(dt, time) {
+    if (!this.w || !this.seen) return;
+    this.clear();
+    const jump = still.matches, sky = 5, floor = this.R - 1, wall = Math.round(this.R * .62), H = floor - sky;
+    const to = (v, goal) => jump ? goal : v + (goal - v) * Math.min(1, dt * 5);
+    programs.forEach((p, i) => { const l = this.look[i]; l.heat = to(l.heat, +risky(p)); l.wall = to(l.wall, +!!p.blocked); });
+    for (let x = 0; x < this.C; x++) {
+      let heat = 0;
+      this.columns.forEach((c, i) => { const mid = c[c.length >> 1].x; heat = Math.max(heat, this.look[i].heat * Math.max(0, 1 - Math.abs(x - mid) / c.length)); });
+      for (let y = 0; y <= this.top[x] + 1; y++) this.dot(x, sky - 1 - y, (.6 - y * .14) * (.55 + .45 * heat), .9, heat);
+    }
+    this.columns.forEach((column, i) => {
+      const p = programs[i], { heat, wall: w } = this.look[i], busy = Math.min(1, .28 + Math.log10(1 + p.down) * .24);
+      for (const s of column) {
+        if (!jump) s.y += s.v * dt * (.6 + heat * .9);
+        if (s.y - s.n > H) { s.y = 0; s.gap = Math.random(); }
+        const shown = s.gap < Math.max(busy, heat);
+        for (let y = 0; y <= H; y++) this.dot(s.x, sky + y, .08, .7);
+        if (shown) for (let k = 0; k < s.n; k++) {
+          const at = Math.floor(s.y - k), y = s.up ? floor - at : sky + at;
+          if (at < 0 || at > H) continue;
+          // behind the wall of the firewall nothing moves any more
+          this.dot(s.x, y, (.95 * (1 - k / s.n)) * (1 - w), 1, heat);
+        }
+        if (w > .05) for (let k = 0; k < 3; k++) this.dot(s.x, wall + k, w * (k === 1 ? .5 : .95), 1);
+      }
+    });
+  }
+}
+const pictures = [new Radar($("sky")), new Flow($("sky2"))];
+
+/* ---- things that move with the page ---- */
+const tapes = [...document.querySelectorAll("[data-tape]")], films = [...document.querySelectorAll("[data-film]")];
+for (const t of tapes) t.innerHTML = "<span>Know who your computer is talking to \u2014</span>".repeat(3);
+let slid = 0, lastY = scrollY, push = 0;
+function move(dt) {
+  const y = scrollY; push += (y - lastY) * .55; lastY = y;
+  if (still.matches) return;
+  const give = push * Math.min(1, dt * 7); push -= give;
+  slid += dt * 95 + Math.abs(give);
+  if (y < innerHeight * 1.3) for (const t of tapes) { const one = t.firstChild.offsetWidth; t.style.transform = `translateX(${-(slid % one)}px)`; }
+  for (const f of films) {
+    const b = f.parentNode.getBoundingClientRect(); if (b.bottom < -200 || b.top > innerHeight + 200) continue;
+    const p = (innerHeight - b.top) / (innerHeight + b.height), over = Math.max(0, f.scrollWidth - innerWidth);
+    f.style.transform = `translateX(${-over * (f.dataset.film < 0 ? .1 + p * .8 : .9 - p * .8)}px)`;
+  }
+  const m = $("manifest"), mb = m.getBoundingClientRect();
+  if (mb.top < innerHeight && mb.bottom > 0) {
+    const p = (innerHeight * .86 - mb.top) / (mb.height + innerHeight * .28) * m.children.length;
+    [...m.children].forEach((w, i) => { w.style.opacity = i < p ? 1 : .2; });
+  }
+}
+$("manifest").innerHTML = $("manifest").textContent.split(" ").map(w => `<i>${w}</i>`).join(" ");
+function frame(time) {
+  const dt = Math.min(100, time - (frame.last || time)); frame.last = time;
+  // thirty pictures a second are plenty for the dots; the moving line gets them all
+  if (time - (frame.drawn || 0) > 28) { const step = Math.min(100, time - (frame.drawn || time)) / 1000; frame.drawn = time; for (const s of pictures) s.draw(step, time); }
+  move(dt / 1000);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+const menu = $("menu");
+$("open").onclick = () => menu.showModal(); $("close").onclick = () => menu.close();
+menu.onclick = e => { if (e.target === menu || e.target.closest("a")) menu.close(); };
+let lastWidth = innerWidth; // phones change the height while scrolling: keep the picture then
+addEventListener("resize", () => { if (innerWidth !== lastWidth || innerWidth > 900) { lastWidth = innerWidth; pictures.forEach(s => s.size()); } });
+
+new IntersectionObserver((seen, me) => { if (seen[0].isIntersecting) { me.disconnect(); if (!still.matches) $("times").classList.add("run"); } }, { threshold: .45 }).observe($("times"));
+
+for (const box of document.querySelectorAll(".code")) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "copy"; b.textContent = "Copy";
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(box.querySelector("pre").textContent); b.textContent = "Copied"; }
+    catch { getSelection().selectAllChildren(box.querySelector("pre")); b.textContent = "Selected"; }
+    setTimeout(() => b.textContent = "Copy", 1600);
+  };
+  box.append(b);
+}
+</script>
 </body>
 </html>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1026 230" width="1026" height="230" role="img" aria-label="Administrator: traffic by program">
+<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;fill:#c9d1d9;white-space:pre}.p{fill:#7ee787}.c{fill:#fff;font-weight:600}.t{fill:#8b949e;font-size:13px}.r{fill:#ff7b72}.y{fill:#e3b341}.m{fill:#8b949e}</style>
+<rect x=".5" y=".5" width="1025" height="229" rx="10" fill="#0d1117" stroke="#30363d"/>
+<path d="M1 34.5H1025" stroke="#30363d"/>
+<circle cx="18" cy="17.5" r="5.5" fill="#30363d"/>
+<circle cx="36" cy="17.5" r="5.5" fill="#30363d"/>
+<circle cx="54" cy="17.5" r="5.5" fill="#30363d"/>
+<text class="t" x="513.0" y="22" text-anchor="middle">Administrator: traffic by program</text>
+<text x="18" y="65" xml:space="preserve"><tspan class="p">PS C:\netsentry&gt; </tspan><tspan class="c">.\netsentry.exe traffic --seconds 10</tspan></text>
+<text x="18" y="85" xml:space="preserve"><tspan>Traffic over 10.0 s:</tspan></text>
+<text x="18" y="105" xml:space="preserve"><tspan></tspan></text>
+<text x="18" y="125" xml:space="preserve"><tspan class="m">PROGRAM             PROCESSES  SENT      RECEIVED  SENT/S     RECEIVED/S  PATH</tspan></text>
+<text x="18" y="145" xml:space="preserve"><tspan>browser.exe         3          531.2 KB  16.4 MB   53.1 KB/s  1.6 MB/s    C:\Program Files\Example\browser.exe</tspan></text>
+<text x="18" y="165" xml:space="preserve"><tspan>music.exe           1          6.1 KB    410.7 KB  624 B/s    41.1 KB/s   C:\Program Files\Example\music.exe</tspan></text>
+<text x="18" y="185" xml:space="preserve"><tspan>updater-helper.exe  1          20.5 KB   8.8 KB    2.1 KB/s   900 B/s     C:\Program Files\Example\updater-helper.exe</tspan></text>
+<text x="18" y="205" xml:space="preserve"><tspan>mail.exe            1          2.0 KB    9.8 KB    204 B/s    1003 B/s    C:\Program Files\Example\mail.exe</tspan></text>
+</svg>

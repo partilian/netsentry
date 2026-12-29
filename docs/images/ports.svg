@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 912 210" width="912" height="210" role="img" aria-label="open ports">
+<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;fill:#c9d1d9;white-space:pre}.p{fill:#7ee787}.c{fill:#fff;font-weight:600}.t{fill:#8b949e;font-size:13px}.r{fill:#ff7b72}.y{fill:#e3b341}.m{fill:#8b949e}</style>
+<rect x=".5" y=".5" width="911" height="209" rx="10" fill="#0d1117" stroke="#30363d"/>
+<path d="M1 34.5H911" stroke="#30363d"/>
+<circle cx="18" cy="17.5" r="5.5" fill="#30363d"/>
+<circle cx="36" cy="17.5" r="5.5" fill="#30363d"/>
+<circle cx="54" cy="17.5" r="5.5" fill="#30363d"/>
+<text class="t" x="456.0" y="22" text-anchor="middle">open ports</text>
+<text x="18" y="65" xml:space="preserve"><tspan class="p">PS C:\netsentry&gt; </tspan><tspan class="c">.\netsentry.exe ports</tspan></text>
+<text x="18" y="85" xml:space="preserve"><tspan class="m">REACHABLE FROM  PROTO  LOCAL           PROGRAM       PID   PATH</tspan></text>
+<text x="18" y="105" xml:space="preserve"><tspan>network         TCP    0.0.0.0:22      sshd.exe      3040  -</tspan></text>
+<text x="18" y="125" xml:space="preserve"><tspan>network         TCP    0.0.0.0:445     System        4     -</tspan></text>
+<text x="18" y="145" xml:space="preserve"><tspan>network         UDP    0.0.0.0:5353    browser.exe   8812  C:\Program Files\Example\browser.exe</tspan></text>
+<text x="18" y="165" xml:space="preserve"><tspan>this computer   TCP    127.0.0.1:5432  postgres.exe  7004  C:\Program Files\Example\postgres.exe</tspan></text>
+<text x="18" y="185" xml:space="preserve"><tspan>this computer   TCP    127.0.0.1:8080  server.exe    9120  C:\Program Files\Example\server.exe</tspan></text>
+</svg>

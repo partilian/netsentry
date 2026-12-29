@@ -8,8 +8,8 @@ a panel at the edge of the screen that notifies you of suspicious connections.
 You can block a program with the Windows Firewall and undo it; NetSentry never
 blocks anything by itself. Countries of addresses and history are not written yet.
 
-**[partilian.github.io/netsentry](https://partilian.github.io/netsentry/)** has a demo and
-the [install guide](https://partilian.github.io/netsentry/install.html).
+**[partilian.github.io/netsentry](https://partilian.github.io/netsentry/)** has a demo that
+you can alarm, and the [user guide](https://partilian.github.io/netsentry/guide.html).
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/panel-dark.png"><img src="docs/panel-light.png" alt="The panel: a list of programs with a suspicious one on top, and the details of its connection" width="704"></picture>
 

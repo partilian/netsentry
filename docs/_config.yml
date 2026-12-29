@@ -1,0 +1,12 @@
+# GitHub Pages builds the site from this folder: index.html is the landing page,
+# every .md file becomes a page of the documentation.
+title: NetSentry
+description: Know who your computer is talking to
+url: https://partilian.github.io
+baseurl: /netsentry
+defaults:
+  - scope: { path: "" }
+    values: { layout: default }
+# The order of the pages in the menu
+menu:
+  - { file: guide, name: User guide }

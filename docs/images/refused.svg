@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 912 110" width="912" height="110" role="img" aria-label="Administrator: Windows needs this one">
+<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;fill:#c9d1d9;white-space:pre}.p{fill:#7ee787}.c{fill:#fff;font-weight:600}.t{fill:#8b949e;font-size:13px}.r{fill:#ff7b72}.y{fill:#e3b341}.m{fill:#8b949e}</style>
+<rect x=".5" y=".5" width="911" height="109" rx="10" fill="#0d1117" stroke="#30363d"/>
+<path d="M1 34.5H911" stroke="#30363d"/>
+<circle cx="18" cy="17.5" r="5.5" fill="#30363d"/>
+<circle cx="36" cy="17.5" r="5.5" fill="#30363d"/>
+<circle cx="54" cy="17.5" r="5.5" fill="#30363d"/>
+<text class="t" x="456.0" y="22" text-anchor="middle">Administrator: Windows needs this one</text>
+<text x="18" y="65" xml:space="preserve"><tspan class="p">PS C:\netsentry&gt; </tspan><tspan class="c">.\netsentry.exe block C:\Windows\System32\svchost.exe</tspan></text>
+<text x="18" y="85" xml:space="preserve"><tspan class="r">error:</tspan><tspan> C:\Windows\System32\svchost.exe is a part of Windows that the network or the desktop needs</tspan></text>
+</svg>

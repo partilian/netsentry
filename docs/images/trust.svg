@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 912 170" width="912" height="170" role="img" aria-label="Administrator: trust a program">
+<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;fill:#c9d1d9;white-space:pre}.p{fill:#7ee787}.c{fill:#fff;font-weight:600}.t{fill:#8b949e;font-size:13px}.r{fill:#ff7b72}.y{fill:#e3b341}.m{fill:#8b949e}</style>
+<rect x=".5" y=".5" width="911" height="169" rx="10" fill="#0d1117" stroke="#30363d"/>
+<path d="M1 34.5H911" stroke="#30363d"/>
+<circle cx="18" cy="17.5" r="5.5" fill="#30363d"/>
+<circle cx="36" cy="17.5" r="5.5" fill="#30363d"/>
+<circle cx="54" cy="17.5" r="5.5" fill="#30363d"/>
+<text class="t" x="456.0" y="22" text-anchor="middle">Administrator: trust a program</text>
+<text x="18" y="65" xml:space="preserve"><tspan class="p">PS C:\netsentry&gt; </tspan><tspan class="c">.\netsentry.exe trust &quot;C:\Program Files\Example\tool.exe&quot;</tspan></text>
+<text x="18" y="85" xml:space="preserve"><tspan>Trusted: C:\Program Files\Example\tool.exe</tspan></text>
+<text x="18" y="105" xml:space="preserve"><tspan class="p">PS C:\netsentry&gt; </tspan><tspan class="c">.\netsentry.exe check</tspan></text>
+<text x="18" y="125" xml:space="preserve"><tspan>Risky connections of trusted programs, not listed: 1</tspan></text>
+<text x="18" y="145" xml:space="preserve"><tspan>No connections to known mining pools or mining ports among 46 TCP connections.</tspan></text>
+</svg>
