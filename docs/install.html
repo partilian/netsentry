@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en" data-level="medium">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install guide - NetSentry</title>
+<meta name="description" content="How to download, check, install, update and remove NetSentry on Windows 11, and how to build it from Git.">
+<meta property="og:title" content="Install guide - NetSentry">
+<meta property="og:description" content="How to download, check, install, update and remove NetSentry on Windows 11, and how to build it from Git.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://partilian.github.io/netsentry/install.html">
+<meta property="og:image" content="https://partilian.github.io/netsentry/panel-dark.png">
+<meta name="theme-color" content="#09090b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='none' stroke='%23fff' stroke-width='2.4'%3E%3Crect width='26' height='26' rx='6' fill='%2309090b' stroke='none'/%3E%3Ccircle cx='13' cy='13' r='9.4'/%3E%3Cpath d='M13 13V6'/%3E%3Ccircle cx='17' cy='9' r='2.6' fill='%2334c759' stroke='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="top"><div class="wrap">
+  <a class="brand" href="./"><svg viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="13" cy="13" r="11.4"/><path d="M13 13V4.5" stroke-linecap="round"/><circle cx="17.6" cy="8.6" r="2.6" fill="var(--a)" stroke="none"/></svg>NetSentry</a>
+  <a class="pill" href="https://github.com/partilian/netsentry/releases/latest">v0.1.0</a>
+  <nav aria-label="Main"><a href="./#demo">Demo</a><a href="./#features">Features</a><a href="./#commands">Commands</a><a href="install.html" aria-current="page">Install guide</a></nav>
+  <a class="button quiet" href="https://github.com/partilian/netsentry"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>GitHub</a>
+</div></div>
+<div class="wrap guide">
+<nav class="toc" aria-label="On this page"><a href="#need">What you need</a><a href="#download">Download</a><a href="#check">Check the file</a><a href="#service">Install the service</a><a href="#panel">Start the panel</a><a href="#autostart">Start with Windows</a><a href="#git">Build from Git</a><a href="#update">Update</a><a href="#remove">Remove</a><a href="#problems">Problems</a></nav>
+<main id="main"><article>
+<h1>Install guide</h1>
+<p>From the download to a running panel in a few minutes, and how to build the same programs from Git.</p>
+
+<h2 id="need">What you need</h2>
+<ul><li>Windows 11, 64-bit</li><li>An administrator account, for installing the service</li></ul>
+<p>The zip file holds two programs. <code>netsentry.exe</code> is the service and the commands, <code>netsentry-panel.exe</code> is the panel.</p>
+
+<h2 id="download">Download</h2>
+<p>Take <a href="https://github.com/partilian/netsentry/releases/download/v0.1.0/netsentry-0.1.0-x86_64-windows.zip">netsentry-0.1.0-x86_64-windows.zip</a> from the <a href="https://github.com/partilian/netsentry/releases/latest">release page</a> and unpack it. Or do both in PowerShell:</p>
+<div class="code"><pre tabindex="0"><code>Invoke-WebRequest https://github.com/partilian/netsentry/releases/download/v0.1.0/netsentry-0.1.0-x86_64-windows.zip -OutFile netsentry.zip
+Expand-Archive netsentry.zip .
+cd netsentry-0.1.0-x86_64-windows</code></pre></div>
+
+<h2 id="check">Check the file</h2>
+<p>The programs are not signed, so Windows may warn about an unknown publisher. This shows the SHA-256 of the zip file:</p>
+<div class="code"><pre tabindex="0"><code>Get-FileHash netsentry.zip</code></pre></div>
+<p>Run it in the folder with the zip file and compare the result with the number on the <a href="https://github.com/partilian/netsentry/releases/latest">release page</a>. If they differ, delete the file and download it again. Capital and small letters make no difference.</p>
+
+<h2 id="service">Install the service</h2>
+<ol><li>Open the unpacked folder in File Explorer.</li><li>Right-click an empty place and choose <b>Open in Terminal</b>. In that window, start an administrator terminal in the same folder:</li></ol>
+<div class="code"><pre tabindex="0"><code>Start-Process powershell -Verb RunAs -ArgumentList &#x27;-NoExit&#x27;, &#x27;-Command&#x27;, &quot;cd &#x27;$PWD&#x27;&quot;</code></pre></div>
+<ol start="3"><li>Windows asks for permission. Agree, and run this in the new window:</li></ol>
+<div class="code"><pre tabindex="0"><code>.\netsentry.exe service install</code></pre></div>
+<p>The command copies the program to <code>Program Files\NetSentry</code> and starts it from there, now and with every start of Windows. It ends with <code>The service is running.</code> You can check that at any time, without special rights:</p>
+<div class="code"><pre tabindex="0"><code>.\netsentry.exe service status</code></pre></div>
+
+<h2 id="panel">Start the panel</h2>
+<div class="code"><pre tabindex="0"><code>.\netsentry-panel.exe</code></pre></div>
+<p>A thin strip appears at the right edge of the main screen, and an icon near the clock.</p>
+<figure><img src="panel-dark.png" width="704" height="1032" alt="Two pictures of the panel: a list of programs with a suspicious one on top, and the details of its connection"><figcaption>Left: the list of programs. Right: the details of a connection. The programs and addresses are invented.</figcaption></figure>
+<div class="scroll"><table><thead><tr><th>Color</th><th>Meaning</th></tr></thead><tbody><tr><td>Green</td><td>All calm</td></tr><tr><td>Yellow</td><td>Medium risk: a port that mining pools use, or a visit to the site of a pool</td></tr><tr><td>Red</td><td>High risk: a connection to a known mining pool</td></tr><tr><td>Grey</td><td>No data: the service is not running</td></tr></tbody></table></div>
+<ul><li>Click the strip or the icon to open the panel.</li><li>Click a program to see its connections, and a connection to see its details.</li><li>The panel hides when the cursor leaves it. The pin at the top keeps it open.</li><li>To quit, click the icon near the clock with the right button and choose <b>Quit</b>.</li></ul>
+
+<h2 id="autostart">Start the panel with Windows</h2>
+<p>The service starts by itself, the panel does not. To change that, keep the folder in a place where it can stay, and run this in it:</p>
+<div class="code"><pre tabindex="0"><code>$link = (New-Object -ComObject WScript.Shell).CreateShortcut(&quot;$([Environment]::GetFolderPath(&#x27;Startup&#x27;))\NetSentry.lnk&quot;)
+$link.TargetPath = &quot;$PWD\netsentry-panel.exe&quot;
+$link.Save()</code></pre></div>
+<p>To undo it, press <kbd>Win</kbd> + <kbd>R</kbd>, open <code>shell:startup</code> and delete the shortcut <b>NetSentry</b>.</p>
+
+<h2 id="git">Build from Git</h2>
+<p>You need <a href="https://git-scm.com/downloads/win">Git</a> and <a href="https://rustup.rs">Rust</a>. The GNU toolchain of Rust is enough, without Visual Studio:</p>
+<div class="code"><pre tabindex="0"><code>rustup toolchain install stable-x86_64-pc-windows-gnu
+git clone --branch v0.1.0 https://github.com/partilian/netsentry
+cd netsentry
+cargo +stable-x86_64-pc-windows-gnu build --release --locked</code></pre></div>
+<p>The programs are in <code>target\release</code>. Go on with <a href="#service">the service</a> from there. Leave out <code>--branch v0.1.0</code> to get the newest state instead of the release. Do not run <code>cargo update</code>: some libraries are held back so that they build without more tools.</p>
+<h3>Make the zip file yourself</h3>
+<p>A plain build contains folder names of your computer, and with them your Windows user name. To give the programs to others, use the script that also makes our releases:</p>
+<div class="code"><pre tabindex="0"><code>$env:RUSTUP_TOOLCHAIN = &quot;stable-x86_64-pc-windows-gnu&quot;
+powershell -ExecutionPolicy Bypass -File package.ps1</code></pre></div>
+<p>It leaves the names out, checks the result, and packs the programs with all licenses into <code>target\package</code>.</p>
+
+<h2 id="update">Update</h2>
+<ol><li>Quit the panel.</li><li>Download and unpack the new version.</li><li>Run <code>.\netsentry.exe service install</code> from the new folder as administrator. It replaces the old service.</li><li>Start the new panel. If it starts with Windows, make the shortcut again.</li></ol>
+
+<h2 id="remove">Remove</h2>
+<p>Quit the panel, then run this as administrator:</p>
+<div class="code"><pre tabindex="0"><code>.\netsentry.exe service uninstall</code></pre></div>
+<p>It stops the service and deletes its files from <code>Program Files</code>. Then delete the unpacked folder, and the shortcut if you made one.</p>
+
+<h2 id="problems">Problems</h2>
+<h3>The strip is grey</h3>
+<p>The panel gets no data. Open it: it says whether the service is not running or has another version. In both cases, <code>.\netsentry.exe service install</code> as administrator helps.</p>
+<h3>&ldquo;This needs administrator rights&rdquo;</h3>
+<p>The terminal was opened without them. See <a href="#service">Install the service</a>.</p>
+<h3>The service does not start</h3>
+<p>Read the reason in <code>C:\Program Files\NetSentry\service.log</code>.</p>
+<h3>Something else</h3>
+<p>Please <a href="https://github.com/partilian/netsentry/issues">open an issue</a> and say what you did and what you saw. Leave out addresses and names that you do not want to make public.</p>
+</article></main></div>
+<footer class="wrap"><span>&copy; 2026 partilian. GPL, version 2 or later.</span><span><a href="https://github.com/partilian/netsentry">Source code</a><a href="https://github.com/partilian/netsentry/issues">Report a problem</a><a href="install.html">Install guide</a></span></footer>
+<script src="site.js"></script>
+</body>
+</html>

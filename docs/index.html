@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" data-level="medium">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetSentry: which program is behind every connection</title>
+<meta name="description" content="A side panel for Windows 11 that names the program behind every network connection and points out mining pools. Free and open source.">
+<meta property="og:title" content="NetSentry: which program is behind every connection">
+<meta property="og:description" content="A side panel for Windows 11 that names the program behind every network connection and points out mining pools. Free and open source.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://partilian.github.io/netsentry/">
+<meta property="og:image" content="https://partilian.github.io/netsentry/panel-dark.png">
+<meta name="theme-color" content="#09090b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='none' stroke='%23fff' stroke-width='2.4'%3E%3Crect width='26' height='26' rx='6' fill='%2309090b' stroke='none'/%3E%3Ccircle cx='13' cy='13' r='9.4'/%3E%3Cpath d='M13 13V6'/%3E%3Ccircle cx='17' cy='9' r='2.6' fill='%2334c759' stroke='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="top"><div class="wrap">
+  <a class="brand" href="./"><svg viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="13" cy="13" r="11.4"/><path d="M13 13V4.5" stroke-linecap="round"/><circle cx="17.6" cy="8.6" r="2.6" fill="var(--a)" stroke="none"/></svg>NetSentry</a>
+  <a class="pill" href="https://github.com/partilian/netsentry/releases/latest">v0.1.0</a>
+  <nav aria-label="Main"><a href="#demo">Demo</a><a href="#features">Features</a><a href="#commands">Commands</a><a href="install.html">Install guide</a></nav>
+  <a class="button quiet" href="https://github.com/partilian/netsentry"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>GitHub</a>
+</div></div>
+<main id="main">
+<div class="hero">
+  <div class="wrap">
+    <h1>Know which program is behind every connection</h1>
+    <p class="lead">NetSentry is a side panel for Windows. It names the program that talks to each address, shows how fast, and turns red when one of them looks like a miner.</p>
+    <div class="row"><a class="button" href="https://github.com/partilian/netsentry/releases/download/v0.1.0/netsentry-0.1.0-x86_64-windows.zip">Download for Windows</a><a class="button quiet" href="install.html">Install guide</a></div>
+    <p class="fine">Version 0.1.0, 3.1 MB. Windows 11, 64-bit. Free and open source.</p>
+  </div>
+  <div class="stage" aria-hidden="true"><div class="tilt">
+    <div class="sheet"><div class="bar"><i></i><i></i><i></i>netsentry connections</div><pre class="console"><u>RISK    PROGRAM             PID    DIR  LOCAL             REMOTE              STATE</u>
+<em>MEDIUM</em>  tool.exe            5120   out  10.0.0.5:50177    198.51.100.20:3333  established
+-       browser.exe         8812   out  10.0.0.5:50210    192.0.2.23:443      established
+-       browser.exe         8812   out  10.0.0.5:50211    192.0.2.19:443      established
+-       browser.exe         8812   out  10.0.0.5:50214    192.0.2.13:443      established
+-       mail.exe            2204   out  10.0.0.5:50031    192.0.2.60:993      established
+-       music.exe           6616   out  10.0.0.5:50302    192.0.2.90:443      established
+-       sshd.exe            3040   in   10.0.0.5:22       192.0.2.77:51544    established</pre></div>
+    <div class="sheet"><div class="bar"><i></i><i></i><i></i>netsentry ports</div><pre class="console"><u>REACHABLE FROM  PROTO  LOCAL            PROGRAM       PID</u>
+network         TCP    0.0.0.0:22       sshd.exe      3040
+network         TCP    0.0.0.0:445      System        4
+network         UDP    0.0.0.0:5353     browser.exe   8812
+network         UDP    0.0.0.0:51820    vpn.exe       1980
+this computer   TCP    127.0.0.1:5432   postgres.exe  7004
+this computer   TCP    127.0.0.1:8080   server.exe    9120</pre></div>
+    <div class="sheet"><div class="panel" style="width:372px" inert></div></div>
+  </div></div>
+</div>
+
+<section id="demo"><div class="wrap demo">
+  <div>
+    <h2>One glance tells you if something is wrong</h2>
+    <p>A thin strip stays at the right edge of the screen and shows the state by its color. A click opens the panel. Try the three states:</p>
+    <div class="dock" role="radiogroup" aria-label="State of the panel">
+      <label style="--x:#34c759;--y:#288cdc"><input type="radio" name="state" value="calm"><span>All calm</span></label>
+      <label style="--x:#f2b01e;--y:#f06e3c"><input type="radio" name="state" value="medium" checked><span>Suspicious</span></label>
+      <label style="--x:#e84545;--y:#be3caa"><input type="radio" name="state" value="high"><span>Miner</span></label>
+    </div>
+    <p class="explain" aria-live="polite"></p>
+  </div>
+  <div class="screen"><div class="panel"><noscript><p style="padding:16px">The demo needs JavaScript. <a href="panel-dark.png">Here is a picture.</a></p></noscript></div><p class="note">A copy of the panel for this page. Click a program to see its addresses. All programs and addresses are invented.</p></div>
+</div></section>
+
+<section id="features"><div class="wrap">
+  <div class="head"><h2>It watches. It does not get in the way.</h2><p>NetSentry only reads what Windows knows about the network. Your data stays on your computer.</p></div>
+  <div class="bento">
+    <div class="tile wide glow"><h3>A service that never sleeps</h3><p>It starts with Windows and sees short connections and their bytes too. The panel reads from it and needs no special rights.</p>
+      <div class="art"><div class="nodes">
+        <div><div class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg></div>Programs<small>and Windows</small></div><i class="wire"></i>
+        <div><div class="node on"><svg viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="13" cy="13" r="11.4"/><path d="M13 13V4.5" stroke-linecap="round"/><circle cx="17.6" cy="8.6" r="2.6" fill="var(--a)" stroke="none"/></svg></div>Service<small>collects</small></div><i class="wire"></i>
+        <div><div class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg></div>Panel<small>shows</small></div>
+      </div></div></div>
+    <div class="tile"><h3>Miners stand out</h3><p>The service sees the names that programs look up through Windows, and knows the domains of common pools.</p>
+      <div class="art"><ul class="signs"><li>Address of a known pool<span class="h">high risk</span></li><li>The same, on a web port<span class="m">medium risk</span></li><li>Port 3333, 4444, 5555 or 14444<span class="m">medium risk</span></li></ul></div></div>
+    <div class="tile"><h3>Traffic by program</h3><p>Bytes sent and received, TCP and UDP, for each program and each connection.</p>
+      <div class="art"><div class="bars" aria-hidden="true"><div><span>browser.exe</span><span>1.6 MB/s</span><i style="--w:100%"></i></div><div><span>music.exe</span><span>41 KB/s</span><i style="--w:34%"></i></div><div><span>updater-helper.exe</span><span>2.9 KB/s</span><i style="--w:15%"></i></div><div><span>mail.exe</span><span>1.2 KB/s</span><i style="--w:9%"></i></div></div></div></div>
+    <div class="tile wide"><h3>Light enough to forget</h3><p>Measured on one computer. Yours will differ.</p>
+      <div class="art"><div class="facts"><div><strong>0.35%</strong><span>of the processor for the service at 120 MB/s</span></div><div><strong>0.03%</strong><span>of the processor for it in ordinary use</span></div><div><strong>0.5%</strong><span>of the processor for the open panel</span></div><div><strong>0</strong><span>requests that the service and the panel send to the internet</span></div></div></div></div>
+  </div>
+</div></section>
+
+<section id="commands"><div class="wrap">
+  <div class="head"><h2>Prefer a terminal?</h2><p>The same program has commands for a quick look or for a script.</p></div>
+  <dl class="cmds">
+    <div><dt>netsentry connections</dt><dd>TCP connections with program, PID, direction, state and path.</dd></div>
+    <div><dt>netsentry ports</dt><dd>Open ports, and whether they listen beyond this computer.</dd></div>
+    <div><dt>netsentry check</dt><dd>Only connections to mining pools. Exits with 3 if there are any.</dd></div>
+    <div><dt>netsentry traffic</dt><dd>Bytes per program over a few seconds. Needs administrator rights.</dd></div>
+    <div><dt>netsentry watch</dt><dd>What the service reports, once a second. Add <code>--json</code> for scripts.</dd></div>
+    <div><dt>netsentry service status</dt><dd>Whether the service is running.</dd></div>
+  </dl>
+</div></section>
+
+<section id="install"><div class="wrap">
+  <div class="head"><h2>Three steps to install</h2></div>
+  <ol class="steps">
+    <li><h3>Download and unpack</h3><p>Everything is in one zip file, with no installer.</p><a class="button" href="https://github.com/partilian/netsentry/releases/download/v0.1.0/netsentry-0.1.0-x86_64-windows.zip">Download 0.1.0</a></li>
+    <li><h3>Install the service</h3><p>Open a terminal as administrator in the unpacked folder and run:</p><div class="code"><pre tabindex="0"><code>.\netsentry.exe service install</code></pre></div></li>
+    <li><h3>Start the panel</h3><p>A thin strip appears at the right edge of the screen. Click it.</p><div class="code"><pre tabindex="0"><code>.\netsentry-panel.exe</code></pre></div></li>
+  </ol>
+  <p class="after">The <a href="install.html">install guide</a> also covers checking the file, building from Git, updating and removing.</p>
+</div></section>
+
+<section id="questions"><div class="wrap">
+  <div class="head"><h2>Questions</h2></div>
+  <div class="faq">
+    <details><summary>Does it block anything?</summary><p>No. Version 0.1.0 only shows what happens. What to do about a program is up to you.</p></details>
+    <details><summary>Does it send my data anywhere?</summary><p>No. The service and the panel send nothing to the network. One option of the commands, <code>--resolve-pools</code>, asks your DNS server about known pools, and only if you add it.</p></details>
+    <details><summary>Why does Windows warn about an unknown publisher?</summary><p>The programs are not signed. You can compare the SHA-256 of the file with the one on the release page, or build the programs yourself.</p></details>
+    <details><summary>Will it find every miner?</summary><p>No. The list of pools is short. A private pool or a proxy on an unusual port is not recognized, and neither is a program that looks names up on its own, for example over HTTPS.</p></details>
+    <details><summary>Who can see my connections?</summary><p>People who are logged on to the same computer can read what the service reports, for all its users. It cannot be opened over the network.</p></details>
+    <details><summary>What is missing?</summary><p>Pop-up alerts, countries of addresses, history and blocking are not written yet. It is an early version that has been tried on one computer.</p></details>
+  </div>
+</div></section>
+
+<section class="end"><div class="wrap"><h2>See who is talking</h2><div class="row"><a class="button" href="https://github.com/partilian/netsentry/releases/download/v0.1.0/netsentry-0.1.0-x86_64-windows.zip">Download for Windows</a><a class="button quiet" href="https://github.com/partilian/netsentry"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>Source code</a></div></div></section>
+</main>
+<footer class="wrap"><span>&copy; 2026 partilian. GPL, version 2 or later.</span><span><a href="https://github.com/partilian/netsentry">Source code</a><a href="https://github.com/partilian/netsentry/issues">Report a problem</a><a href="install.html">Install guide</a></span></footer>
+<script src="site.js"></script>
+</body>
+</html>
