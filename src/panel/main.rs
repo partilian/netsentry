@@ -6,11 +6,13 @@ mod action;
 mod alert;
 mod feed;
 mod look;
+mod past;
 mod screen;
 mod text;
 mod tray;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
@@ -23,6 +25,7 @@ use windows::Win32::Foundation::HWND;
 use action::{Action, Change, Outcome};
 use alert::Alerts;
 use feed::{Feed, Group, GroupKey, Key, Level, Order, State};
+use past::Past;
 use look::{Palette, icon, light_color, regular, strong};
 use screen::{PANEL_WIDTH, Placement};
 use tray::{Event, Tray};
@@ -45,11 +48,12 @@ const RISK_FRAME: Duration = Duration::from_millis(50);
 
 fn main() -> eframe::Result {
     // Another pipe is for trying the panel with made-up data, a theme for looking at it.
-    let (mut pipe, mut theme) = (PIPE.to_string(), egui::ThemePreference::System);
+    let (mut pipe, mut theme, mut history) = (PIPE.to_string(), egui::ThemePreference::System, None);
     let mut arguments = std::env::args().skip(1);
     while let Some(name) = arguments.next() {
         match (name.as_str(), arguments.next().as_deref()) {
             ("--pipe", Some(value)) => pipe = value.into(),
+            ("--history", Some(value)) => history = Some(value.into()),
             ("--theme", Some("dark")) => theme = egui::ThemePreference::Dark,
             ("--theme", Some("light")) => theme = egui::ThemePreference::Light,
             _ => {}
@@ -72,7 +76,7 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions { viewport, vsync: false, ..Default::default() };
     let create = move |context: &eframe::CreationContext| {
         context.egui_ctx.set_theme(theme);
-        Ok(Box::new(Panel::new(&context.egui_ctx, pipe)) as Box<dyn eframe::App>)
+        Ok(Box::new(Panel::new(&context.egui_ctx, pipe, history)) as Box<dyn eframe::App>)
     };
     eframe::run_native("NetSentry", options, Box::new(create))
 }
@@ -98,6 +102,9 @@ struct Panel {
     shown: Option<ConnectionInfo>,
     details_height: f32,
     action: Option<Action>,
+    /// The history, while it is on the screen, and another folder for trying it
+    past: Option<Past>,
+    history: Option<PathBuf>,
     alerts: Alerts,
     /// The last message that was searched for new risks
     checked: Option<Arc<Message>>,
@@ -115,7 +122,7 @@ struct Panel {
 }
 
 impl Panel {
-    fn new(context: &egui::Context, pipe: String) -> Self {
+    fn new(context: &egui::Context, pipe: String, history: Option<PathBuf>) -> Self {
         let icons = look::set_up(context);
         let repaint = context.clone();
         let feed = Feed::start(pipe.clone(), move || repaint.request_repaint());
@@ -142,6 +149,8 @@ impl Panel {
             shown: None,
             details_height: 0.0,
             action: None,
+            past: None,
+            history,
             alerts: Alerts::default(),
             checked: None,
             alerted: None,
@@ -231,6 +240,11 @@ impl Panel {
                 if self.tool(ui, sign, "Pin", pinned).on_hover_text(hint).clicked() {
                     self.placement.pinned = !pinned;
                 }
+                let past = self.past.is_some();
+                let hint = if past { "Back to the present" } else { "History of the last days" };
+                if self.tool(ui, "\u{E81C}", "Past", past).on_hover_text(hint).clicked() {
+                    self.past = (!past).then(|| Past::new(ui.ctx(), self.history.clone()));
+                }
             });
         });
     }
@@ -315,6 +329,7 @@ impl Panel {
     /// Shows the program that the last notification was about.
     fn open_alerted(&mut self, state: &State) {
         self.placement.set_open(true);
+        self.past = None;
         let (Some(program), State::Live(message, _)) = (&self.alerted, state) else { return };
         let risky = message.connections.iter().filter(|c| c.program == program.0 && c.path == program.1);
         if let Some(worst) = risky.max_by_key(|c| feed::risk(c) as u8) {
@@ -524,6 +539,18 @@ impl Panel {
     fn content(&mut self, ui: &mut Ui, state: &State) {
         let palette = Palette::of(ui.ctx());
         let frame = egui::Frame::new().inner_margin(egui::Margin { left: 14, right: 10, top: 10, bottom: 0 });
+        if self.past.is_some() {
+            egui::CentralPanel::default().frame(frame).show_inside(ui, |ui| {
+                self.header(ui);
+                ui.add_space(6.0);
+                // The button in the header may have closed it just now.
+                if let Some(past) = &mut self.past {
+                    let message = if let State::Live(message, _) = state { Some(message.as_ref()) } else { None };
+                    past.show(ui, message);
+                }
+            });
+            return;
+        }
         let State::Live(message, _) = state else {
             let State::Problem(problem) = state else { return };
             egui::CentralPanel::default().frame(frame).show_inside(ui, |ui| {
@@ -689,6 +716,13 @@ fn cut_text(ui: &Ui, at: egui::Pos2, text: String, font: egui::FontId, color: Co
     ui.painter().galley(at - vec2(0.0, line.size().y / 2.0), line, color);
 }
 
+/// Points to the right, and down when `open` has gone from 0 to 1.
+fn arrow_tip(ui: &Ui, at: egui::Pos2, open: f32) {
+    let turn = egui::emath::Rot2::from_angle(open * std::f32::consts::FRAC_PI_2);
+    let tip = [vec2(-1.75, -3.5), vec2(1.75, 0.0), vec2(-1.75, 3.5)].map(|v| at + turn * v);
+    ui.painter().line(tip.to_vec(), Stroke::new(1.2_f32, Palette::of(ui.ctx()).faint));
+}
+
 /// `open` goes from 0 to 1 while the program opens.
 fn program_row(ui: &mut Ui, id: egui::Id, group: &Group, mark: Option<&str>, open: f32, chosen: bool) -> egui::Response {
     let (response, area) = row(ui, id, PROGRAM_HEIGHT, group.level, chosen);
@@ -698,10 +732,7 @@ fn program_row(ui: &mut Ui, id: egui::Id, group: &Group, mark: Option<&str>, ope
     let (first, second) = (area.top() + 15.0, area.top() + 32.0);
     let (left, right) = (area.left() + 24.0, area.right() - 8.0);
     if group.rows.len() > 1 {
-        let at = pos2(area.left() + 12.0, first + 1.0);
-        let turn = egui::emath::Rot2::from_angle(open * std::f32::consts::FRAC_PI_2);
-        let tip = [vec2(-1.75, -3.5), vec2(1.75, 0.0), vec2(-1.75, 3.5)].map(|v| at + turn * v);
-        painter.line(tip.to_vec(), Stroke::new(1.2_f32, palette.faint));
+        arrow_tip(ui, pos2(area.left() + 12.0, first + 1.0), open);
     }
     let speed_color = if group.speed > 0 { palette.text } else { palette.faint };
     let at = pos2(right, first);

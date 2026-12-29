@@ -263,6 +263,7 @@ footer .line .round:hover { transform: translateY(-50%) scale(1.05); }
       <details name="what"><summary>Blocks on your word<span class="plus"></span></summary><div><svg data-icon="stop" viewBox="0 0 44 40" aria-hidden="true"></svg><p>One button stops a program with the Windows Firewall, and one more undoes it. NetSentry never blocks anything by itself, and Windows asks for your permission each time.</p></div></details>
       <details name="what"><summary>Learns whom you trust<span class="plus"></span></summary><div><svg data-icon="check" viewBox="0 0 44 40" aria-hidden="true"></svg><p>Tell it once that a program is fine, and it stays quiet about it. Only an administrator can change that list, so a program cannot quietly trust itself.</p></div></details>
       <details name="what"><summary>Counts every byte<span class="plus"></span></summary><div><svg data-icon="bars" viewBox="0 0 44 40" aria-hidden="true"></svg><p>Sent and received, TCP and UDP, for each program and each connection. The bytes of programs that run for seconds count too.</p></div></details>
+      <details name="what"><summary>Remembers a week<span class="plus"></span></summary><div><svg data-icon="clock" viewBox="0 0 44 40" aria-hidden="true"></svg><p>The service writes down which program talked to whom, and how much. So you can look up what was going on last night. After 7 days it is deleted, and you can turn it off.</p></div></details>
       <details name="what"><summary>Keeps it to itself<span class="plus"></span></summary><div><svg data-icon="crate" viewBox="0 0 44 40" aria-hidden="true"></svg><p>The service and the panel send nothing to the network. No account, no cloud, nothing to sign up for. The source code is open.</p></div></details>
     </div>
   </section>
@@ -312,6 +313,7 @@ footer .line .round:hover { transform: translateY(-50%) scale(1.05); }
       <div class="card tall" style="--back:#d8d0c7"><img src="images/panel-lists.png" alt="Blocked and trusted programs in the panel" loading="lazy"></div>
       <div class="card" style="--back:#e8dccb"><img src="images/trust.svg" alt="Terminal: a program is trusted" loading="lazy"></div>
       <div class="card" style="--back:#b9b2aa"><img src="images/ports.svg" alt="Terminal: open ports" loading="lazy"></div>
+      <div class="card tall" style="--back:#e3b48d"><img src="images/panel-history.png" alt="The history of 7 days in the panel" loading="lazy"></div>
       <div class="card" style="--back:#c4b8ab"><img src="images/refused.svg" alt="Terminal: a part of Windows cannot be blocked" loading="lazy"></div>
     </div>
   </section>
@@ -332,9 +334,9 @@ footer .line .round:hover { transform: translateY(-50%) scale(1.05); }
     <ol class="steps">
       <li>
         <h3>Download and unpack</h3><p>In PowerShell, or with the <a href="https://github.com/partilian/netsentry/releases/latest">zip file</a> from the release page. Choose a folder that can stay.</p>
-        <div class="term code"><pre>Invoke-WebRequest https://github.com/partilian/netsentry/releases/download/v0.4.0/netsentry-0.4.0-x86_64-windows.zip -OutFile netsentry.zip
+        <div class="term code"><pre>Invoke-WebRequest https://github.com/partilian/netsentry/releases/download/v0.5.0/netsentry-0.5.0-x86_64-windows.zip -OutFile netsentry.zip
 Expand-Archive netsentry.zip .
-cd netsentry-0.4.0-x86_64-windows</pre></div>
+cd netsentry-0.5.0-x86_64-windows</pre></div>
       </li>
       <li>
         <h3>Install the service</h3><p>In a terminal opened as administrator, in the same folder.</p>
@@ -356,6 +358,7 @@ cd netsentry-0.4.0-x86_64-windows</pre></div>
         <tr><td>Who is connected?</td><td>netsentry connections</td></tr>
         <tr><td>Is there a miner?</td><td>netsentry check</td></tr>
         <tr><td>Who uses the network so much?</td><td>netsentry traffic</td></tr>
+        <tr><td>Who was it last night?</td><td>netsentry history</td></tr>
         <tr><td>Which ports are open to others?</td><td>netsentry ports</td></tr>
         <tr><td>How do I stop this program?</td><td>netsentry block FILE</td></tr>
         <tr><td>How do I let it go on?</td><td>netsentry unblock FILE</td></tr>
@@ -372,7 +375,7 @@ cd netsentry-0.4.0-x86_64-windows</pre></div>
     </div>
     <div>
       <p>Not there yet:</p>
-      <ul><li>Countries of addresses</li><li>History of the last days</li><li>Your own pools in the service</li><li>Signed programs</li><li>Windows on ARM</li></ul>
+      <ul><li>Countries of addresses</li><li>Your own pools in the service</li><li>Signed programs</li><li>Windows on ARM</li></ul>
     </div>
   </section>
 </main>
@@ -386,7 +389,7 @@ cd netsentry-0.4.0-x86_64-windows</pre></div>
       <a href="guide.html">User guide</a>
       <a href="https://github.com/partilian/netsentry/releases/latest">Latest release</a>
     </div>
-    <div class="last"><span>Free software, GPL 2 or later</span><span>Version 0.4.0</span></div>
+    <div class="last"><span>Free software, GPL 2 or later</span><span>Version 0.5.0</span></div>
   </div>
   <svg id="end" aria-hidden="true"></svg>
 </footer>
@@ -412,6 +415,7 @@ const ICONS = {
   stop: ["...#####...", ".##.....##.", ".#.....oo#.", "#.....oo..#", "#....oo...#", "#...oo....#", "#..oo.....#", ".#oo.....#.", ".##.....##.", "...#####..."],
   check: ["..........o", ".........oo", "........oo.", "#######oo..", "#o....oo...", "#oo..oo.#..", "#.oooo..#..", "#..oo...#..", "#.......#..", "#########.."],
   bars: ["........oo.", "........oo.", "........oo.", "....##..oo.", "....##..oo.", "....##..oo.", "##..##..oo.", "##..##..oo.", "##..##..oo.", "##..##..oo."],
+  clock: ["...#####...", "..#.....#..", ".#...o...#.", "#....o....#", "#....o....#", "#....ooo..#", "#.........#", ".#.......#.", "..#.....#..", "...#####..."],
   crate: ["...#####...", "..#.....#..", "..#.....#..", "..#.....#..", "###########", "#####o#####", "####ooo####", "#####o#####", "#####o#####", "###########"],
 };
 for (const svg of document.querySelectorAll("[data-icon]")) {

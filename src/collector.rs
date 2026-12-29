@@ -2,21 +2,26 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::net::IpAddr;
+use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
+use netsentry::history;
 use netsentry::message::{ConnectionInfo, Message, PortInfo, ProgramInfo, VERSION};
 
 use crate::firewall::BlockedList;
 use crate::net::{self, Direction, Protocol};
 use crate::pools::Pools;
 use crate::process::{Processes, Program};
+use crate::recorder::Recorder;
 use crate::risk;
 use crate::trust;
 use crate::traffic::{Bytes, Flow, Session};
 
 /// UDP has no connections, so a flow counts as one until it is silent for this long.
 const UDP_SILENCE: Duration = Duration::from_secs(30);
+/// Silent connections are asked about again after this long.
+const DIRECTION_MEMORY: Duration = Duration::from_secs(60 * 60);
 const DNS_INTERVAL: Duration = Duration::from_secs(10);
 const RETRY_INTERVAL: Duration = Duration::from_secs(30);
 
@@ -38,6 +43,10 @@ pub struct Collector {
     processes: Processes,
     totals: HashMap<Program, Bytes>,
     udp: HashMap<Flow, UdpFlow>,
+    recorder: Option<Recorder>,
+    recorder_error: bool,
+    /// Who has opened each TCP connection, for the history
+    directions: HashMap<Flow, (Direction, Instant)>,
     blocked: BlockedList,
     blocked_error: bool,
     last: Instant,
@@ -45,7 +54,7 @@ pub struct Collector {
 }
 
 impl Collector {
-    pub fn new(session_name: &'static str, log: fn(&str)) -> Self {
+    pub fn new(session_name: &'static str, history: Option<PathBuf>, log: fn(&str)) -> Self {
         let now = Instant::now();
         Collector {
             session_name,
@@ -58,6 +67,9 @@ impl Collector {
             processes: Processes::default(),
             totals: HashMap::new(),
             udp: HashMap::new(),
+            recorder: history.map(Recorder::new),
+            recorder_error: false,
+            directions: HashMap::new(),
             blocked: BlockedList::default(),
             blocked_error: false,
             last: now,
@@ -91,12 +103,54 @@ impl Collector {
             }
         }
         self.udp.retain(|_, udp| now.duration_since(udp.seen) < UDP_SILENCE);
+        self.record(&flows, now);
         self.read_dns_cache(now);
         if !describe {
             return Ok(None);
         }
         self.processes.refresh();
         self.describe(&flows, &local, elapsed).map(Some)
+    }
+
+    fn record(&mut self, flows: &[(Flow, Program, Bytes)], now: Instant) {
+        let Some(recorder) = &mut self.recorder else { return };
+        let is_new = |flow: &Flow| flow.protocol == Protocol::Tcp && !self.directions.contains_key(flow);
+        if flows.iter().any(|(flow, ..)| is_new(flow)) {
+            // A connection on a port that this computer listens on has come in.
+            let ports = net::snapshot().map(|s| s.ports).unwrap_or_default();
+            let listening: HashSet<u16> =
+                ports.iter().filter(|p| p.protocol == Protocol::Tcp).map(|p| p.local.port()).collect();
+            for (flow, ..) in flows.iter().filter(|(flow, ..)| flow.protocol == Protocol::Tcp) {
+                let direction = if listening.contains(&flow.local_port) { Direction::In } else { Direction::Out };
+                self.directions.entry(*flow).or_insert((direction, now));
+            }
+        }
+        let time = history::now();
+        for (flow, program, bytes) in flows {
+            let direction = match self.directions.get_mut(flow) {
+                Some((direction, seen)) => {
+                    *seen = now;
+                    *direction
+                }
+                None => Direction::Out,
+            };
+            recorder.add(flow, direction, program, *bytes, time);
+        }
+        if recorder.is_due() {
+            self.directions.retain(|_, (_, seen)| now.duration_since(*seen) < DIRECTION_MEMORY);
+            self.write_history();
+        }
+    }
+
+    fn write_history(&mut self) {
+        let Some(recorder) = &mut self.recorder else { return };
+        let result = recorder.write(&self.pools, history::now());
+        match &result {
+            Ok(Some(warning)) => (self.log)(warning),
+            Err(error) if !self.recorder_error => (self.log)(&format!("no history: {error:#}")),
+            _ => {}
+        }
+        self.recorder_error = result.is_err();
     }
 
     /// Starts the trace session, also again if something outside has stopped it.
@@ -248,7 +302,8 @@ impl Collector {
         })
     }
 
-    pub fn stop(self) {
+    pub fn stop(mut self) {
+        self.write_history();
         if let Some(session) = self.session {
             let _ = session.stop();
         }

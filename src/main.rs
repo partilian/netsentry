@@ -4,7 +4,9 @@ mod firewall;
 mod net;
 mod pools;
 mod process;
+mod recorder;
 mod risk;
+mod security;
 mod server;
 mod service;
 mod traffic;
@@ -15,9 +17,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand};
 use netsentry::blocking::{EXIT_FIREWALL_OFF, same_path};
+use netsentry::history;
 
 use firewall::Outcome;
 use net::{Connection, Direction, Protocol};
@@ -85,6 +88,21 @@ enum Command {
     },
     /// List the trusted programs
     Trusted,
+    /// Show which programs talked to whom during the last 7 days
+    #[command(args_conflicts_with_subcommands = true)]
+    History {
+        #[command(subcommand)]
+        action: Option<HistoryAction>,
+        /// Only the last days
+        #[arg(long, default_value_t = history::DAYS, value_parser = clap::value_parser!(u64).range(1..=history::DAYS))]
+        days: u64,
+        /// Show the addresses of programs with this in their name
+        #[arg(long, value_name = "NAME")]
+        program: Option<String>,
+        /// Print the records of the service, one JSON object per line
+        #[arg(long)]
+        json: bool,
+    },
     /// Install, remove or check the background service
     #[command(subcommand)]
     Service(ServiceCommand),
@@ -102,6 +120,16 @@ enum Command {
     /// Windows starts the service with this command
     #[command(hide = true)]
     RunService,
+}
+
+#[derive(Subcommand)]
+enum HistoryAction {
+    /// Delete the history (needs administrator rights)
+    Clear,
+    /// Delete the history and record nothing any more (needs administrator rights)
+    Off,
+    /// Record again (needs administrator rights)
+    On,
 }
 
 #[derive(Subcommand)]
@@ -158,6 +186,8 @@ fn main() -> ExitCode {
         Command::Trust { program } => done(trust(&program)),
         Command::Untrust { program } => done(untrust(&program)),
         Command::Trusted => done(list(trust::trusted(), "No program is trusted.")),
+        Command::History { action: None, days, program, json } => done(show_history(days, program.as_deref(), json)),
+        Command::History { action: Some(action), .. } => done(change_history(action)),
         Command::Service(ServiceCommand::Install) => done(service::install()),
         Command::Service(ServiceCommand::Uninstall) => done(service::uninstall()),
         Command::Service(ServiceCommand::Status) => done(service::status()),
@@ -212,6 +242,80 @@ fn list(programs: Result<Vec<String>>, nothing: &str) -> Result<()> {
     }
     for path in list {
         println!("{path}");
+    }
+    Ok(())
+}
+
+fn change_history(action: HistoryAction) -> Result<()> {
+    match action {
+        HistoryAction::Clear => service::clear_history().map(|()| println!("The history is deleted.")),
+        HistoryAction::Off => {
+            service::turn_history(false).map(|()| println!("The history is deleted, and nothing is recorded any more."))
+        }
+        HistoryAction::On => service::turn_history(true).map(|()| println!("The service records the history.")),
+    }
+}
+
+fn show_history(days: u64, program: Option<&str>, json: bool) -> Result<()> {
+    let folder = history::folder().context("the Program Files folder is unknown")?;
+    let wanted = |name: &str| program.is_none_or(|p| name.to_lowercase().contains(&p.to_lowercase()));
+    if json {
+        use std::io::Write;
+        let mut out = std::io::stdout().lock();
+        let since = history::now().saturating_sub(days * 24 * 60 * 60);
+        // The reader may have closed the pipe, as `more` does.
+        history::read(&folder, since, |entry| {
+            if wanted(&entry.program) {
+                let _ = serde_json::to_string(&entry).map(|line| writeln!(out, "{line}"));
+            }
+        })?;
+        return Ok(());
+    }
+    if folder.join(history::OFF).exists() {
+        println!("The history is off. \"netsentry history on\" starts it.");
+        return Ok(());
+    }
+    let mut programs = history::load(&folder, days)?;
+    programs.retain(|p| wanted(&p.name));
+    if programs.is_empty() {
+        println!("Nothing is recorded. The service writes every five minutes.");
+        return Ok(());
+    }
+    let risk = |totals: &history::Totals| totals.risk.clone().unwrap_or("-".into());
+    if program.is_none() {
+        let mut table = Table::new(&["RISK", "PROGRAM", "ADDRESSES", "LAST", "SENT", "RECEIVED", "PATH"]);
+        for p in programs {
+            table.row([
+                risk(&p.totals),
+                p.name,
+                p.contacts.len().to_string(),
+                history::when(p.totals.last),
+                size(p.totals.sent),
+                size(p.totals.received),
+                p.path.unwrap_or("-".into()),
+            ]);
+        }
+        table.print();
+        return Ok(());
+    }
+    for p in programs {
+        println!("{}\n", p.path.unwrap_or(p.name));
+        let mut table = Table::new(&["RISK", "PROTO", "DIR", "ADDRESS", "PORT", "FIRST", "LAST", "SENT", "RECEIVED"]);
+        for c in p.contacts {
+            table.row([
+                risk(&c.totals),
+                c.protocol,
+                c.direction,
+                c.remote_ip,
+                c.port.to_string(),
+                history::when(c.totals.first),
+                history::when(c.totals.last),
+                size(c.totals.sent),
+                size(c.totals.received),
+            ]);
+        }
+        table.print();
+        println!();
     }
     Ok(())
 }

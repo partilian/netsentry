@@ -2,19 +2,28 @@
 
 /// "1.5 MB/s"
 pub fn speed(bytes: u64) -> String {
+    size(bytes) + "/s"
+}
+
+/// "1.5 MB"
+pub fn size(bytes: u64) -> String {
     let mut value = bytes as f64;
-    for unit in ["B/s", "KB/s", "MB/s"] {
+    for unit in ["B", "KB", "MB"] {
         if value < 1023.95 {
-            return if unit == "B/s" { format!("{bytes} {unit}") } else { format!("{value:.1} {unit}") };
+            return if unit == "B" { format!("{bytes} {unit}") } else { format!("{value:.1} {unit}") };
         }
         value /= 1024.0;
     }
-    format!("{value:.1} GB/s")
+    format!("{value:.1} GB")
 }
 
 /// "1 connection", "2 connections"
 pub fn count(number: usize, word: &str) -> String {
     format!("{number} {word}{}", if number == 1 { "" } else { "s" })
+}
+
+pub fn addresses(number: usize) -> String {
+    format!("{number} address{}", if number == 1 { "" } else { "es" })
 }
 
 /// The service gives reasons in lower case.
@@ -40,6 +49,7 @@ mod tests {
         assert_eq!(speed(0), "0 B/s");
         assert_eq!(speed(1536), "1.5 KB/s");
         assert_eq!(speed(3 << 30), "3.0 GB/s");
+        assert_eq!((addresses(1), addresses(2)), ("1 address".into(), "2 addresses".into()));
         assert_eq!(count(1, "connection"), "1 connection");
         assert_eq!(count(21, "connection"), "21 connections");
     }

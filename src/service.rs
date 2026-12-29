@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
 use netsentry::blocking::installed_program;
+use netsentry::history;
 use netsentry::startup::Startup;
 use tokio::sync::watch;
 use windows_service::service::*;
@@ -15,7 +16,7 @@ use windows_service::service_control_handler::{self, ServiceControlHandlerResult
 use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
 use windows_service::{define_windows_service, service_dispatcher};
 
-use crate::{firewall, server, trust};
+use crate::{firewall, security, server, trust};
 
 const NAME: &str = "NetSentry";
 const LOG: &str = "service.log";
@@ -69,7 +70,7 @@ fn serve() -> Result<()> {
         })
     };
     report(ServiceState::StartPending, ServiceExitCode::NO_ERROR)?;
-    let settings = server::Settings { pipe: netsentry::message::PIPE.into(), session: "NetSentry service", log };
+    let settings = server::Settings { pipe: netsentry::message::PIPE.into(), session: "NetSentry service", history: history::folder(), log };
     let result = server::run(settings, stopped, || {
         if let Err(error) = report(ServiceState::Running, ServiceExitCode::NO_ERROR) {
             log(&format!("cannot report the state: {error}"));
@@ -175,6 +176,7 @@ pub fn uninstall() -> Result<()> {
     for path in blocked {
         println!("No longer blocked: {path}");
     }
+    forget_history()?;
     // Only our own files: the folder stays if there is anything else in it.
     let (target, folder) = target()?;
     for path in [target, folder.join(LOG), folder.join(trust::FILE)] {
@@ -185,6 +187,50 @@ pub fn uninstall() -> Result<()> {
     let _ = std::fs::remove_dir(&folder);
     // The panel of the user who runs this. Other users turn it off themselves.
     Startup::of_user().remove().context("cannot stop the panel from starting with Windows")
+}
+
+/// Deletes the history and what belongs to it.
+fn forget_history() -> Result<()> {
+    let Some(folder) = history::folder() else { return Ok(()) };
+    clear_history()?;
+    let _ = std::fs::remove_file(folder.join(history::OFF));
+    let _ = std::fs::remove_dir(&folder);
+    Ok(())
+}
+
+pub fn clear_history() -> Result<()> {
+    let folder = history::folder().context("the Program Files folder is unknown")?;
+    for file in history::files(&folder)? {
+        std::fs::remove_file(&file).map_err(explain_file)?;
+    }
+    Ok(())
+}
+
+/// Turning it off also deletes what there is.
+pub fn turn_history(on: bool) -> Result<()> {
+    let folder = history::folder().context("the Program Files folder is unknown")?;
+    if !folder.parent().is_some_and(Path::is_dir) {
+        bail!("the service is not installed; install it with \"netsentry service install\"");
+    }
+    let off = folder.join(history::OFF);
+    if !on {
+        security::create_folder(&folder).map_err(explain_file)?;
+        std::fs::write(&off, "").map_err(explain_file)?;
+        return clear_history();
+    }
+    match std::fs::remove_file(&off) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(explain_file(e)),
+        _ => Ok(()),
+    }
+}
+
+fn explain_file(error: std::io::Error) -> anyhow::Error {
+    match error.kind() {
+        std::io::ErrorKind::PermissionDenied => {
+            anyhow!("this needs administrator rights: run it in a terminal opened as administrator")
+        }
+        _ => anyhow!("cannot change the history: {error}"),
+    }
 }
 
 pub fn status() -> Result<()> {

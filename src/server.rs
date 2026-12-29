@@ -2,6 +2,7 @@
 
 use std::ffi::c_void;
 use std::io;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -10,14 +11,10 @@ use anyhow::{Context, Result, anyhow};
 use tokio::io::AsyncWriteExt;
 use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 use tokio::sync::{Semaphore, oneshot, watch};
-use windows::Win32::Foundation::{HLOCAL, LocalFree};
-use windows::Win32::Security::Authorization::{
-    ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
-};
-use windows::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
 use windows::core::w;
 
 use crate::collector::Collector;
+use crate::security::with_rights;
 use netsentry::message::PIPE;
 
 const INTERVAL: Duration = Duration::from_secs(1);
@@ -29,6 +26,8 @@ pub struct Settings {
     pub pipe: String,
     /// Name of the trace session. The service and a terminal must not share one.
     pub session: &'static str,
+    /// Where to keep the history, if at all
+    pub history: Option<PathBuf>,
     pub log: fn(&str),
 }
 
@@ -46,9 +45,10 @@ pub fn run(settings: Settings, mut stop: watch::Receiver<bool>, ready: impl FnOn
         let mut listener = listen(&settings.pipe, true)
             .with_context(|| format!("cannot create {}; is another netsentry running?", settings.pipe))?;
         let (sender, flag) = (messages.clone(), Arc::clone(&stopping));
-        let (session, log) = (settings.session, settings.log);
+        let collected = Collector::new(settings.session, settings.history, settings.log);
+        let log = settings.log;
         collector = std::thread::spawn(move || {
-            let _ = failed.send(collect(session, log, sender, flag));
+            let _ = failed.send(collect(collected, log, sender, flag));
         });
         ready();
         result = runtime.block_on(async {
@@ -78,8 +78,7 @@ pub fn run(settings: Settings, mut stop: watch::Receiver<bool>, ready: impl FnOn
     result
 }
 
-fn collect(session: &'static str, log: fn(&str), out: watch::Sender<Arc<str>>, stop: Arc<AtomicBool>) -> Result<()> {
-    let mut collector = Collector::new(session, log);
+fn collect(mut collector: Collector, log: fn(&str), out: watch::Sender<Arc<str>>, stop: Arc<AtomicBool>) -> Result<()> {
     let mut next = Instant::now();
     let mut failures = 0;
     while !stop.load(Ordering::Relaxed) {
@@ -123,31 +122,18 @@ async fn send_updates(mut reader: NamedPipeServer, mut updates: watch::Receiver<
 
 /// Creates one instance of the pipe. Readers can only read, and only from this computer.
 fn listen(name: &str, first: bool) -> io::Result<NamedPipeServer> {
-    let mut descriptor = PSECURITY_DESCRIPTOR::default();
     // Full access for the system, administrators and the owner; people who are logged
     // on may read. Nobody else gets in, other services and the network included.
-    // SAFETY: the descriptor outlives the call that uses it and is freed once.
-    unsafe {
-        ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            w!("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;OW)(A;;GR;;;IU)"),
-            SDDL_REVISION_1,
-            &mut descriptor,
-            None,
-        )?;
-        let mut attributes = SECURITY_ATTRIBUTES {
-            nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
-            lpSecurityDescriptor: descriptor.0,
-            bInheritHandle: false.into(),
-        };
-        let pipe = ServerOptions::new()
+    let rights = w!("D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;OW)(A;;GR;;;IU)");
+    // SAFETY: the rights live until the pipe is created.
+    with_rights(rights, |attributes| unsafe {
+        ServerOptions::new()
             .access_inbound(false)
             .first_pipe_instance(first)
             .reject_remote_clients(true)
             .out_buffer_size(256 * 1024)
-            .create_with_security_attributes_raw(name, (&raw mut attributes).cast::<c_void>());
-        LocalFree(HLOCAL(descriptor.0));
-        pipe
-    }
+            .create_with_security_attributes_raw(name, (&raw mut *attributes).cast::<c_void>())
+    })?
 }
 
 pub fn serve_in_terminal() -> Result<()> {
@@ -156,7 +142,7 @@ pub fn serve_in_terminal() -> Result<()> {
         let _ = _keep.send(true);
     })?;
     let settings =
-        Settings { pipe: PIPE.into(), session: "NetSentry terminal", log: |text| eprintln!("warning: {text}") };
+        Settings { pipe: PIPE.into(), session: "NetSentry terminal", history: None, log: |text| eprintln!("warning: {text}") };
     run(settings, stop, || eprintln!("Collecting. Run \"netsentry watch\" in another terminal; Ctrl+C stops."))
 }
 
@@ -170,7 +156,7 @@ mod tests {
     fn start(name: &str) -> (String, watch::Sender<bool>, std::thread::JoinHandle<Result<()>>) {
         let pipe = format!(r"\\.\pipe\netsentry-test-{}-{name}", std::process::id());
         let (stop, stopped) = watch::channel(false);
-        let settings = Settings { pipe: pipe.clone(), session: "NetSentry test", log: |_| {} };
+        let settings = Settings { pipe: pipe.clone(), session: "NetSentry test", history: None, log: |_| {} };
         let (ready, is_ready) = std::sync::mpsc::channel();
         let server = std::thread::spawn(move || run(settings, stopped, move || ready.send(()).unwrap()));
         is_ready.recv().unwrap();
@@ -206,7 +192,7 @@ mod tests {
         assert!(std::fs::OpenOptions::new().write(true).open(&pipe).is_err());
         assert!(connect(&pipe).unwrap().write_all(b"x").is_err());
         let (_stop, stopped) = watch::channel(false);
-        let settings = Settings { pipe, session: "NetSentry test", log: |_| {} };
+        let settings = Settings { pipe, session: "NetSentry test", history: None, log: |_| {} };
         assert!(run(settings, stopped, || {}).is_err());
         stop.send(true).unwrap();
         server.join().unwrap().unwrap();

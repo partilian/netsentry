@@ -6,7 +6,8 @@ computer and points out connections to mining pools.
 There are console commands, a background service that collects all the time, and
 a panel at the edge of the screen that notifies you of suspicious connections.
 You can block a program with the Windows Firewall and undo it; NetSentry never
-blocks anything by itself. Countries of addresses and history are not written yet.
+blocks anything by itself. The service remembers for 7 days who talked to whom.
+Countries of addresses are not written yet.
 
 **[partilian.github.io/netsentry](https://partilian.github.io/netsentry/)** has a demo that
 you can alarm, and the [user guide](https://partilian.github.io/netsentry/guide.html).
@@ -44,6 +45,9 @@ release page shows the SHA-256 of the file; compare it with
 | `netsentry trust FILE` | Causes no alarm for a program any more | yes |
 | `netsentry untrust FILE` | Undoes it | yes |
 | `netsentry trusted` | The trusted programs | no |
+| `netsentry history` | Which programs talked to whom during the last 7 days | no |
+| `netsentry history --program NAME` | The addresses of a program | no |
+| `netsentry history clear`, `off`, `on` | Deletes the history, stops it or starts it again | yes |
 | `netsentry service install` | Installs or updates the service and starts it | yes |
 | `netsentry service status` | Whether the service is running | no |
 | `netsentry service uninstall` | Removes the service and its files | yes |
@@ -120,6 +124,29 @@ end with a button to undo it. Windows asks for administrator rights each time.
   NetSentry does not notice when another firewall has taken its place.
 - NetSentry never touches rules that it has not made.
 
+## History
+
+The service adds up what goes between each program and each address, and writes it
+every five minutes to a file per day in `Program Files\NetSentry\history`. Each line
+is a JSON object:
+
+| Field | Meaning |
+| --- | --- |
+| `first`, `last` | Seconds since 1970, UTC |
+| `program`, `path`, `protocol` | Who and how |
+| `direction` | `out`, or `in` if the other side has opened the connection |
+| `remote_ip`, `port` | The other side. For `in`, the port is the one of this computer |
+| `sent`, `received` | Bytes |
+| `risk`, `reason` | As in the pipe, or `null` |
+
+- Days older than 7 are deleted. A day takes up to 64 MB, then the rest of it is not
+  recorded.
+- **People who are logged on to the computer may read it, for all its users,** as they
+  may read the pipe. `netsentry history off` deletes it and records nothing any more.
+- The history needs traffic numbers, so connections without any traffic are missing.
+- A power failure loses the last five minutes.
+- `netsentry service uninstall` deletes it.
+
 ## The service
 
 `netsentry service install` copies the program to `Program Files\NetSentry` and
@@ -176,6 +203,7 @@ to block or trust a program.
 - The fastest programs move up every five seconds, but while the cursor is over
   the list everything keeps its place.
 - A click on a connection shows the reason, the state, the PID and the file.
+- The clock at the top shows the history of the last 24 hours or 7 days.
 - The panel hides when the cursor leaves it, unless it is pinned.
 - Colors follow the light or dark theme of Windows. Motion stops when animation
   effects are turned off in its accessibility settings.

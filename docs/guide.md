@@ -15,6 +15,7 @@ addresses on them are invented.
 - [Find out about a program](#find-out-about-a-program)
 - [Block a program](#block-a-program)
 - [Trust a program](#trust-a-program)
+- [Look back](#look-back)
 - [Start with Windows](#start-with-windows)
 - [Use it in scripts](#use-it-in-scripts)
 - [Build it from Git](#build-it-from-git)
@@ -62,10 +63,10 @@ You need Windows 11, 64-bit, and an administrator account.
 PowerShell:
 
 ```
-Invoke-WebRequest https://github.com/partilian/netsentry/releases/download/v0.4.0/netsentry-0.4.0-x86_64-windows.zip -OutFile netsentry.zip
+Invoke-WebRequest https://github.com/partilian/netsentry/releases/download/v0.5.0/netsentry-0.5.0-x86_64-windows.zip -OutFile netsentry.zip
 Get-FileHash netsentry.zip
 Expand-Archive netsentry.zip .
-cd netsentry-0.4.0-x86_64-windows
+cd netsentry-0.5.0-x86_64-windows
 ```
 
 Compare the hash with the SHA-256 on the release page. The programs are not signed, so
@@ -220,6 +221,33 @@ Trust only what you know.
 The list is the file `trusted.txt` in `Program Files\NetSentry`. Only administrators can
 change it, so a program cannot quietly trust itself.
 
+## Look back
+
+The service remembers for 7 days which programs talked to whom. Click the clock at the top
+of the panel, and choose 24 hours or 7 days.
+
+![The history: programs with their addresses and bytes](images/panel-history.png)
+
+- Suspicious programs come first, then those with the most bytes.
+- Click a program to see its addresses. Keep the cursor on an address to see when it was
+  used, and how much was sent and received.
+- The service writes every five minutes, so the last minutes are missing.
+- Click the clock again to return to the present.
+
+The command does the same, and with `--program` it shows the addresses:
+
+![The history in a terminal](images/history.svg)
+
+**Everybody who is logged on to this computer can read the history, for all its users.** To
+delete it, or to stop it for good, run one of these as administrator:
+
+```
+.\netsentry.exe history clear
+.\netsentry.exe history off
+```
+
+`history on` starts it again.
+
 ## Start with Windows
 
 The service starts with Windows. So does the panel, after you have started it once: a
@@ -263,12 +291,12 @@ toolchain of Rust is enough, without Visual Studio:
 
 ```
 rustup toolchain install stable-x86_64-pc-windows-gnu
-git clone --branch v0.4.0 https://github.com/partilian/netsentry
+git clone --branch v0.5.0 https://github.com/partilian/netsentry
 cd netsentry
 cargo +stable-x86_64-pc-windows-gnu build --release --locked
 ```
 
-The programs are in `target\release`. Leave out `--branch v0.4.0` to get the newest state
+The programs are in `target\release`. Leave out `--branch v0.5.0` to get the newest state
 instead of the release. Do not run `cargo update`: some libraries are held back so that
 they build without more tools.
 
@@ -288,7 +316,7 @@ To update:
 1. Quit the panel: click its icon with the right button and choose **Quit**.
 2. Download and unpack the new version.
 3. Run `.\netsentry.exe service install` from the new folder as administrator. It replaces
-   the old service and keeps your blocked and trusted programs.
+   the old service and keeps your blocked and trusted programs and the history.
 4. Start the new panel. From then on, Windows starts this one.
 
 To remove everything, quit the panel and run this as administrator:
@@ -297,8 +325,8 @@ To remove everything, quit the panel and run this as administrator:
 .\netsentry.exe service uninstall
 ```
 
-It stops the service, unblocks what NetSentry has blocked, and deletes its files, the list
-of trusted programs and the start of the panel with Windows. Then delete the unpacked
+It stops the service, unblocks what NetSentry has blocked, and deletes its files, the
+history, the list of trusted programs and the start of the panel with Windows. Then delete the unpacked
 folder.
 
 ## Troubleshooting
@@ -348,8 +376,8 @@ up.
 - Connections that open and close within a second may not be listed. Their bytes still
   count.
 - Traffic within the computer is left out.
-- Everybody who is logged on to the computer can read what the service reports, for all
-  its users. It cannot be opened over the network.
+- Everybody who is logged on to the computer can read what the service reports and
+  remembers, for all its users. It cannot be opened over the network.
 
 ## Command reference
 
@@ -366,6 +394,9 @@ up.
 | `netsentry trust FILE` | Causes no alarm for a program any more | yes |
 | `netsentry untrust FILE` | Undoes it | yes |
 | `netsentry trusted` | Lists trusted programs | no |
+| `netsentry history` | Shows which programs talked to whom during the last days | no |
+| `netsentry history clear` | Deletes the history | yes |
+| `netsentry history off`, `on` | Deletes it and records nothing any more; records again | yes |
 | `netsentry service install` | Installs or updates the service | yes |
 | `netsentry service status` | Says whether the service runs | no |
 | `netsentry service uninstall` | Removes the service and everything it made | yes |
@@ -379,7 +410,9 @@ up.
 | `--pools FILE` | `connections`, `check`, `traffic` | Adds your own domains and addresses, one per line |
 | `--mining-ports 3333,7777` | the same | Replaces the list of ports |
 | `--resolve-pools` | the same | Asks DNS for known pools. **Your DNS server sees those names**, and a company network may raise an alarm |
-| `--json`, `--count 1` | `watch` | Prints raw messages; stops after so many |
+| `--days 2`, `--program NAME` | `history` | Shows fewer days; shows the addresses of a program |
+| `--json` | `watch`, `history` | Prints raw data, one JSON object per line |
+| `--count 1` | `watch` | Stops after so many messages |
 
 ![Open ports](images/ports.svg)
 
