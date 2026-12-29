@@ -12,8 +12,20 @@ written yet.
 
 The programs and addresses in the picture are invented.
 
-This is an early version for Windows 11, and there is no download yet: see
-[Build](#build).
+This is an early version for Windows 11.
+
+## Start
+
+1. Download the zip file from the
+   [release page](https://github.com/partilian/netsentry/releases/latest) and
+   unpack it.
+2. Open a terminal as administrator in that folder and run
+   `.\netsentry.exe service install`.
+3. Start `netsentry-panel.exe`.
+
+The programs are not signed, so Windows may warn about an unknown publisher. The
+release page shows the SHA-256 of the file; compare it with
+`Get-FileHash <file>`. You can also [build](#build) the programs yourself.
 
 ## Commands
 
@@ -156,6 +168,9 @@ them out and checks the result:
 ```
 powershell -ExecutionPolicy Bypass -File build-release.ps1
 ```
+
+`package.ps1` does the same and packs the programs with all licenses into a zip
+file in `target\package`.
 
 ```
 cargo test
