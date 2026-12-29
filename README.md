@@ -4,9 +4,9 @@ NetSentry shows which program is behind every network connection of a Windows
 computer and points out connections to mining pools.
 
 There are console commands, a background service that collects all the time, and
-a panel at the edge of the screen. You can block a program with the Windows
-Firewall and undo it; NetSentry never blocks anything by itself. Pop-up alerts,
-countries of addresses and history are not written yet.
+a panel at the edge of the screen that notifies you of suspicious connections.
+You can block a program with the Windows Firewall and undo it; NetSentry never
+blocks anything by itself. Countries of addresses and history are not written yet.
 
 **[partilian.github.io/netsentry](https://partilian.github.io/netsentry/)** has a demo and
 the [install guide](https://partilian.github.io/netsentry/install.html).
@@ -41,6 +41,9 @@ release page shows the SHA-256 of the file; compare it with
 | `netsentry block FILE` | Blocks all connections of a program | yes |
 | `netsentry unblock FILE` | Undoes it | yes |
 | `netsentry blocked` | The programs that NetSentry has blocked | no |
+| `netsentry trust FILE` | Causes no alarm for a program any more | yes |
+| `netsentry untrust FILE` | Undoes it | yes |
+| `netsentry trusted` | The trusted programs | no |
 | `netsentry service install` | Installs or updates the service and starts it | yes |
 | `netsentry service status` | Whether the service is running | no |
 | `netsentry service uninstall` | Removes the service and its files | yes |
@@ -52,7 +55,7 @@ includes it. Without administrator rights some system processes have a name but
 no path.
 
 `check` exits with 0 when it finds nothing, 3 when it finds something and 1 on
-an error, so scripts can use it.
+an error, so scripts can use it. It leaves out trusted programs and says so.
 
 ## How pools are recognized
 
@@ -78,6 +81,29 @@ hours may be missed. These options help:
 - `--pools FILE` adds your own domains and IP addresses, one per line. `#`
   starts a comment.
 - `--mining-ports 3333,7777` replaces the list of ports.
+
+## Notifications
+
+While the panel runs, Windows shows a notification when a program makes a
+suspicious connection. A click on it opens the panel with that connection.
+
+- Each program is announced once, and again if its risk grows from medium to high
+  or after it has been calm for an hour. Several at once share a notification.
+- Blocked and trusted programs are not announced.
+- "Do not disturb" in Windows holds notifications back. To turn them off, use
+  **Settings > System > Notifications**.
+
+### Trusted programs
+
+If you know why a program connects to such an address, click the connection and then
+**Trust**. The program stays in the list, but it no longer causes a notification or
+changes the color. Trusted programs are listed at the end of the panel with a button
+to undo it.
+
+- Trust covers all connections of one file, also later ones to known mining pools.
+- The list is `trusted.txt` in the folder of the service. Windows asks for
+  administrator rights to change it, so a program cannot quietly trust itself.
+- `netsentry service uninstall` deletes the list.
 
 ## Blocking
 
@@ -122,6 +148,7 @@ JSON object with the whole current state, sent once a second:
 | `programs` | Bytes per program since the service started, and per second |
 | `ports` | Open ports, their programs and whether they are `reachable` |
 | `blocked` | Files of the programs that NetSentry has blocked, or `null` if unknown |
+| `trusted` | Files of the trusted programs, or `null` if unknown. Their connections keep `risk` |
 
 `risk` is `"medium"`, `"high"` or `null`. A UDP flow is listed until it is
 silent for 30 seconds. UDP that only comes in from the local network, such as
@@ -136,7 +163,7 @@ hold up the others.
 ## The panel
 
 Start `netsentry-panel.exe`. It needs the service, and administrator rights only
-to block a program.
+to block or trust a program.
 
 - A thin strip stays at the right edge of the main screen. It is green when all is
   calm, yellow for medium risk, red for high risk and grey without data. The icon

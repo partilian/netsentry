@@ -3,6 +3,7 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod action;
+mod alert;
 mod feed;
 mod look;
 mod screen;
@@ -19,7 +20,8 @@ use netsentry::message::{ConnectionInfo, Message, PIPE};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::Win32::Foundation::HWND;
 
-use action::{Action, Outcome};
+use action::{Action, Change, Outcome};
+use alert::Alerts;
 use feed::{Feed, Group, GroupKey, Key, Level, Order, State};
 use look::{Palette, icon, light_color, regular, strong};
 use screen::{PANEL_WIDTH, Placement};
@@ -27,7 +29,7 @@ use tray::{Event, Tray};
 
 const PROGRAM_HEIGHT: f32 = 46.0;
 const CONNECTION_HEIGHT: f32 = 30.0;
-/// How long the service may take to notice a change of the firewall.
+/// How long the service may take to notice a change.
 const CATCH_UP: Duration = Duration::from_secs(4);
 /// How long the panel tells that something went wrong.
 const NOTICE: Duration = Duration::from_secs(10);
@@ -96,6 +98,11 @@ struct Panel {
     shown: Option<ConnectionInfo>,
     details_height: f32,
     action: Option<Action>,
+    alerts: Alerts,
+    /// The last message that was searched for new risks
+    checked: Option<Arc<Message>>,
+    /// The program of the last notification
+    alerted: Option<GroupKey>,
     notice: Option<(&'static str, Instant)>,
     /// Where programs were in the last picture, and how far they still have to glide.
     tops: HashMap<GroupKey, f32>,
@@ -135,6 +142,9 @@ impl Panel {
             shown: None,
             details_height: 0.0,
             action: None,
+            alerts: Alerts::default(),
+            checked: None,
+            alerted: None,
             notice: None,
             tops: HashMap::new(),
             glides: HashMap::new(),
@@ -225,10 +235,10 @@ impl Panel {
         });
     }
 
-    fn change(&mut self, context: &egui::Context, path: &str, block: bool) {
+    fn change(&mut self, context: &egui::Context, path: &str, change: Change) {
         self.notice = None;
         let repaint = context.clone();
-        self.action = Some(Action::start(path.into(), block, move || repaint.request_repaint()));
+        self.action = Some(Action::start(path.into(), change, move || repaint.request_repaint()));
     }
 
     fn finish_action(&mut self, state: &State) {
@@ -237,7 +247,7 @@ impl Panel {
                 None => {}
                 // The service tells about the change a moment later.
                 Some(Outcome::Done) => {
-                    let known = matches!(state, State::Live(message, _) if feed::is_blocked(message, &action.path) == action.block);
+                    let known = matches!(state, State::Live(message, _) if feed::is_known(message, &action.path, action.change));
                     if known || action.done_for() > CATCH_UP {
                         self.action = None;
                     }
@@ -254,46 +264,62 @@ impl Panel {
         self.notice.take_if(|(_, since)| since.elapsed() > NOTICE);
     }
 
-    /// The button that blocks a program or undoes it. One change at a time.
-    fn block_button(&mut self, ui: &mut Ui, path: &str, blocked: bool) {
-        let mine = self.action.as_ref().is_some_and(|a| a.path == path && a.block != blocked);
-        let word = match (mine, blocked) {
-            (true, _) => "Waiting…",
-            (false, true) => "Unblock",
-            (false, false) => "Block program",
-        };
-        let hint = if blocked {
-            "Lets the program use the network again"
-        } else {
-            "Stops all connections of this program with the Windows Firewall"
-        };
-        let button = ui.add_enabled(self.action.is_none(), egui::Button::new(word));
-        if button.on_hover_text(hint).clicked() {
-            self.change(ui.ctx(), path, !blocked);
+    /// A button that changes how a program is treated. One change at a time.
+    fn change_button(&mut self, ui: &mut Ui, path: &str, change: Change) {
+        let waiting = self.action.as_ref().is_some_and(|a| a.path == path && a.change == change);
+        let button = egui::Button::new(if waiting { "Waiting…" } else { change.word() });
+        if ui.add_enabled(self.action.is_none(), button).on_hover_text(change.hint()).clicked() {
+            self.change(ui.ctx(), path, change);
         }
     }
 
-    /// Blocked programs have no connections, so they get a list of their own.
-    fn blocked_list(&mut self, ui: &mut Ui, paths: &[String]) {
+    /// Blocked and trusted programs may have no connections, so they get lists of their own.
+    fn paths(&mut self, ui: &mut Ui, title: &str, paths: &[String], undo: Change) {
         if paths.is_empty() {
             return;
         }
         let palette = Palette::of(ui.ctx());
         ui.add_space(12.0);
-        ui.label(RichText::new(text::count(paths.len(), "blocked program")).font(regular(12.0)).color(palette.faint));
+        ui.label(RichText::new(text::count(paths.len(), title)).font(regular(12.0)).color(palette.faint));
         for path in paths {
             let (area, response) = ui.allocate_exact_size(vec2(ui.available_width(), PROGRAM_HEIGHT), Sense::hover());
             if !ui.is_rect_visible(area) {
                 continue;
             }
             response.on_hover_text(path);
-            let side = Rect::from_min_max(pos2(area.right() - 90.0, area.top()), area.max - vec2(8.0, 0.0));
-            let builder = UiBuilder::new().id_salt(path).max_rect(side).layout(Layout::right_to_left(Align::Center));
-            let button = ui.scope_builder(builder, |ui| self.block_button(ui, path, true)).response.rect;
+            let side = Rect::from_min_max(pos2(area.right() - 110.0, area.top()), area.max - vec2(8.0, 0.0));
+            let builder = UiBuilder::new().id_salt((title, path)).max_rect(side).layout(Layout::right_to_left(Align::Center));
+            let button = ui.scope_builder(builder, |ui| self.change_button(ui, path, undo)).response.rect;
             let (folder, name) = path.rsplit_once('\\').unwrap_or(("", path));
             let (left, right) = (area.left() + 24.0, button.left() - 8.0);
             cut_text(ui, pos2(left, area.top() + 15.0), name.into(), strong(14.0), palette.text, right);
             cut_text(ui, pos2(left, area.top() + 32.0), folder.into(), regular(12.0), palette.faint, right);
+        }
+    }
+
+    /// Tells the user about new risks, once for each message of the service.
+    fn alert(&mut self, state: &State) {
+        let State::Live(message, _) = state else { return };
+        if self.checked.as_ref().is_some_and(|checked| Arc::ptr_eq(checked, message)) {
+            return;
+        }
+        self.checked = Some(message.clone());
+        if let Some(alert) = self.alerts.check(message, Instant::now()) {
+            if let Some(tray) = &self.tray {
+                tray.notify(alert.level, alert.title, alert.text);
+            }
+            self.alerted = Some(alert.program);
+        }
+    }
+
+    /// Shows the program that the last notification was about.
+    fn open_alerted(&mut self, state: &State) {
+        self.placement.set_open(true);
+        let (Some(program), State::Live(message, _)) = (&self.alerted, state) else { return };
+        let risky = message.connections.iter().filter(|c| c.program == program.0 && c.path == program.1);
+        if let Some(worst) = risky.max_by_key(|c| feed::risk(c) as u8) {
+            self.selected = Some(feed::key(worst));
+            self.toggled.insert(program.clone(), true);
         }
     }
 
@@ -358,7 +384,8 @@ impl Panel {
                 self.program(&mut shifted, message, group);
                 ui.allocate_space(shifted.min_rect().size());
             }
-            self.blocked_list(ui, message.blocked.as_deref().unwrap_or_default());
+            self.paths(ui, "blocked program", message.blocked.as_deref().unwrap_or_default(), Change::Unblock);
+            self.paths(ui, "trusted program", message.trusted.as_deref().unwrap_or_default(), Change::Untrust);
             ui.add_space(8.0);
         });
         self.frozen = ui.rect_contains_pointer(scroll.inner_rect);
@@ -368,10 +395,14 @@ impl Panel {
         let single = group.rows.len() == 1;
         let open = !single && self.toggled.get(&group.key).copied().unwrap_or(is_open(group));
         let id = egui::Id::new(("program", &group.key));
-        let blocked = group.key.1.as_deref().is_some_and(|path| feed::is_blocked(message, path));
+        let mark = match &group.key.1 {
+            Some(path) if feed::is_blocked(message, path) => Some("blocked"),
+            Some(path) if feed::is_trusted(message, path) => Some("trusted"),
+            _ => None,
+        };
         let part = ui.ctx().animate_bool_responsive(id, open);
         let chosen = single && self.selected.as_ref() == Some(&feed::key(&group.rows[0]));
-        if program_row(ui, id.with("row"), group, blocked, part, chosen).clicked() {
+        if program_row(ui, id.with("row"), group, mark, part, chosen).clicked() {
             if single {
                 self.selected = (!chosen).then(|| feed::key(&group.rows[0]));
             } else {
@@ -439,8 +470,13 @@ impl Panel {
                 });
             });
         });
+        let trusted = c.path.as_deref().is_some_and(|path| feed::is_trusted(message, path));
         if let Some(reason) = &c.reason {
-            ui.label(RichText::new(text::reason(reason)).color(palette.level(feed::risk(c))));
+            if trusted {
+                ui.label(RichText::new(format!("{}, but you trust this program", text::reason(reason))).color(palette.faint));
+            } else {
+                ui.label(RichText::new(text::reason(reason)).color(palette.level(feed::risk(c))));
+            }
         }
         let direction = if c.direction == "in" { "incoming" } else { "outgoing" };
         egui::Grid::new("details").num_columns(2).spacing([10.0, 4.0]).show(ui, |ui| {
@@ -460,7 +496,7 @@ impl Panel {
         ui.add_space(4.0);
         // Why there is no button to block the program
         let mut missing = None;
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if ui.button("Copy address").clicked() {
                 ui.ctx().copy_text(c.remote_ip.clone());
             }
@@ -468,7 +504,15 @@ impl Panel {
                 _ if message.blocked.is_none() => missing = Some("Update the service to block programs"),
                 None => missing = Some("It cannot be blocked: Windows does not tell its file"),
                 Some(path) if is_vital(path) => missing = Some("It cannot be blocked: Windows needs it"),
-                Some(path) => self.block_button(ui, path, feed::is_blocked(message, path)),
+                Some(path) if feed::is_blocked(message, path) => self.change_button(ui, path, Change::Unblock),
+                Some(path) => self.change_button(ui, path, Change::Block),
+            }
+            if let (Some(path), Some(_)) = (&c.path, &message.trusted) {
+                if trusted {
+                    self.change_button(ui, path, Change::Untrust);
+                } else if c.reason.is_some() {
+                    self.change_button(ui, path, Change::Trust);
+                }
             }
         });
         if let Some(why) = missing {
@@ -534,15 +578,17 @@ impl eframe::App for Panel {
     }
 
     fn update(&mut self, context: &egui::Context, frame: &mut eframe::Frame) {
+        let state = self.feed.get();
         while let Ok(event) = self.events.try_recv() {
             match event {
                 Event::Toggle => self.placement.set_open(!self.placement.open),
                 Event::Open => self.placement.set_open(true),
+                Event::OpenAlert => self.open_alerted(&state),
                 Event::Quit => context.send_viewport_cmd(egui::ViewportCommand::Close),
             }
         }
-        let state = self.feed.get();
         self.finish_action(&state);
+        self.alert(&state);
         let level = feed::level(&state);
         if level != self.level {
             self.level = level;
@@ -644,7 +690,7 @@ fn cut_text(ui: &Ui, at: egui::Pos2, text: String, font: egui::FontId, color: Co
 }
 
 /// `open` goes from 0 to 1 while the program opens.
-fn program_row(ui: &mut Ui, id: egui::Id, group: &Group, blocked: bool, open: f32, chosen: bool) -> egui::Response {
+fn program_row(ui: &mut Ui, id: egui::Id, group: &Group, mark: Option<&str>, open: f32, chosen: bool) -> egui::Response {
     let (response, area) = row(ui, id, PROGRAM_HEIGHT, group.level, chosen);
     let Some(area) = area else { return response };
     let palette = Palette::of(ui.ctx());
@@ -663,8 +709,8 @@ fn program_row(ui: &mut Ui, id: egui::Id, group: &Group, blocked: bool, open: f3
     cut_text(ui, pos2(left, first), group.key.0.clone(), strong(14.0), palette.text, speed.left() - 8.0);
 
     let mut end = right;
-    if blocked {
-        end = painter.text(pos2(right, second), Align2::RIGHT_CENTER, "blocked", strong(12.0), palette.faint).left() - 8.0;
+    if let Some(mark) = mark {
+        end = painter.text(pos2(right, second), Align2::RIGHT_CENTER, mark, strong(12.0), palette.faint).left() - 8.0;
     } else if is_risky(group.level) {
         let word = if group.level == Level::High { "high risk" } else { "medium risk" };
         let color = palette.level(group.level);

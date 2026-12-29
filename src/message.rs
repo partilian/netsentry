@@ -26,6 +26,10 @@ pub struct Message {
     /// if the service is older than 0.2.
     #[serde(default)]
     pub blocked: Option<Vec<String>>,
+    /// Files of the programs whose risky connections the user knows about. Missing if they
+    /// are unknown, or if the service is older than 0.3.
+    #[serde(default)]
+    pub trusted: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

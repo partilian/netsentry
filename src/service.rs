@@ -14,7 +14,7 @@ use windows_service::service_control_handler::{self, ServiceControlHandlerResult
 use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
 use windows_service::{define_windows_service, service_dispatcher};
 
-use crate::{firewall, server};
+use crate::{firewall, server, trust};
 
 const NAME: &str = "NetSentry";
 const LOG: &str = "service.log";
@@ -176,7 +176,7 @@ pub fn uninstall() -> Result<()> {
     }
     // Only our own files: the folder stays if there is anything else in it.
     let (target, folder) = target()?;
-    for path in [target, folder.join(LOG)] {
+    for path in [target, folder.join(LOG), folder.join(trust::FILE)] {
         if path.exists() && retry(|| std::fs::remove_file(&path)).is_err() {
             println!("Delete {} yourself, it is in use.", path.display());
         }

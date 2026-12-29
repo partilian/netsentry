@@ -1,7 +1,7 @@
 //! The icon near the clock. It lives on a thread with its own invisible window.
 
 use std::cell::{Cell, RefCell};
-use std::sync::mpsc;
+use std::sync::{Mutex, mpsc};
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -14,15 +14,21 @@ use crate::feed::Level;
 pub enum Event {
     Toggle,
     Open,
+    /// The user has clicked a notification.
+    OpenAlert,
     Quit,
 }
 
 const CLICKED: u32 = WM_APP;
 const SET_LEVEL: u32 = WM_APP + 1;
+const NOTIFY: u32 = WM_APP + 2;
 const OPEN: usize = 1;
 const QUIT: usize = 2;
 
 type Handler = Box<dyn Fn(Event)>;
+
+/// The notification that the thread of the icon shows next: level, title and text.
+static NEXT: Mutex<Option<(Level, String, String)>> = Mutex::new(None);
 
 thread_local! {
     static HANDLER: RefCell<Option<Handler>> = const { RefCell::new(None) };
@@ -56,6 +62,12 @@ impl Tray {
         self.post(SET_LEVEL, level as usize);
     }
 
+    /// Shows a notification of Windows.
+    pub fn notify(&self, level: Level, title: String, text: String) {
+        *NEXT.lock().unwrap_or_else(|e| e.into_inner()) = Some((level, title, text));
+        self.post(NOTIFY, 0);
+    }
+
     /// Removes the icon; Windows would leave it until the mouse passes over it.
     pub fn remove(&self) {
         // SAFETY: sending to a window that is gone fails without harm.
@@ -87,12 +99,18 @@ unsafe extern "system" fn procedure(window: HWND, message: u32, wide: WPARAM, lo
         CLICKED => match long.0 as u32 {
             WM_LBUTTONUP => send(Event::Toggle),
             WM_RBUTTONUP => menu(window),
+            NIN_BALLOONUSERCLICK => send(Event::OpenAlert),
             _ => {}
         },
         SET_LEVEL => {
             let levels = [Level::Unknown, Level::Calm, Level::Medium, Level::High];
             LEVEL.set(levels.into_iter().find(|l| *l as usize == wide.0).unwrap_or(Level::Unknown));
             show(window, NIM_MODIFY);
+        }
+        NOTIFY => {
+            if let Some((level, title, text)) = NEXT.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                notify(window, level, &title, &text);
+            }
         }
         WM_CLOSE => {
             show(window, NIM_DELETE);
@@ -157,11 +175,42 @@ fn show(window: HWND, action: NOTIFY_ICON_MESSAGE) {
             hIcon: icon,
             ..Default::default()
         };
-        for (slot, unit) in data.szTip.iter_mut().zip(tip.encode_utf16().take(127)) {
-            *slot = unit;
-        }
+        copy(&mut data.szTip, tip);
         let _ = Shell_NotifyIconW(action, &data);
         let _ = DestroyIcon(icon);
+    }
+}
+
+fn notify(window: HWND, level: Level, title: &str, text: &str) {
+    let mut data = NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: window,
+        uID: 1,
+        uFlags: NIF_INFO,
+        dwInfoFlags: NIIF_RESPECT_QUIET_TIME | if level == Level::High { NIIF_ERROR } else { NIIF_WARNING },
+        ..Default::default()
+    };
+    copy(&mut data.szInfoTitle, title);
+    copy(&mut data.szInfo, text);
+    // SAFETY: the structure is filled as Windows requires.
+    let _ = unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) };
+}
+
+/// Copies what fits and leaves a zero at the end.
+fn copy(slots: &mut [u16], text: &str) {
+    let mut free = slots.len() - 1;
+    let mut slots = slots.iter_mut();
+    for letter in text.chars() {
+        // Never half of a letter that takes two units.
+        if letter.len_utf16() > free {
+            break;
+        }
+        free -= letter.len_utf16();
+        for unit in letter.encode_utf16(&mut [0; 2]) {
+            if let Some(slot) = slots.next() {
+                *slot = *unit;
+            }
+        }
     }
 }
 
@@ -196,4 +245,18 @@ pub fn is_first() -> bool {
     let name: PCWSTR = w!("Local\\NetSentryPanel");
     // SAFETY: the name is a constant; the last error is read right after the call.
     unsafe { CreateMutexW(None, false, name).is_ok() && GetLastError() != ERROR_ALREADY_EXISTS }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_texts_are_cut_between_letters() {
+        let mut slots = [0u16; 4];
+        copy(&mut slots, "ab\u{1F600}");
+        assert_eq!(slots, [97, 98, 0, 0]);
+        copy(&mut slots, "abcdef");
+        assert_eq!(slots, [97, 98, 99, 0]);
+    }
 }

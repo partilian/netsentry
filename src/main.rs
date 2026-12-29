@@ -8,6 +8,7 @@ mod risk;
 mod server;
 mod service;
 mod traffic;
+mod trust;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -16,7 +17,7 @@ use std::time::Duration;
 
 use anyhow::Result;
 use clap::{Args, Parser, Subcommand};
-use netsentry::blocking::EXIT_FIREWALL_OFF;
+use netsentry::blocking::{EXIT_FIREWALL_OFF, same_path};
 
 use firewall::Outcome;
 use net::{Connection, Direction, Protocol};
@@ -72,6 +73,18 @@ enum Command {
     },
     /// List the programs that NetSentry has blocked
     Blocked,
+    /// Cause no alarm for risky connections of a program (needs administrator rights)
+    Trust {
+        /// The file of the program
+        program: PathBuf,
+    },
+    /// Take a program off the list of trusted ones (needs administrator rights)
+    Untrust {
+        /// The file of the program, as "netsentry trusted" shows it
+        program: PathBuf,
+    },
+    /// List the trusted programs
+    Trusted,
     /// Install, remove or check the background service
     #[command(subcommand)]
     Service(ServiceCommand),
@@ -141,7 +154,10 @@ fn main() -> ExitCode {
         Command::Check { pools } => check(&pools),
         Command::Block { program } => block(&program),
         Command::Unblock { program } => done(unblock(&program)),
-        Command::Blocked => done(blocked()),
+        Command::Blocked => done(list(firewall::blocked(), "NetSentry has not blocked any program.")),
+        Command::Trust { program } => done(trust(&program)),
+        Command::Untrust { program } => done(untrust(&program)),
+        Command::Trusted => done(list(trust::trusted(), "No program is trusted.")),
         Command::Service(ServiceCommand::Install) => done(service::install()),
         Command::Service(ServiceCommand::Uninstall) => done(service::uninstall()),
         Command::Service(ServiceCommand::Status) => done(service::status()),
@@ -178,10 +194,21 @@ fn unblock(program: &Path) -> Result<()> {
     Ok(())
 }
 
-fn blocked() -> Result<()> {
-    let list = firewall::blocked()?;
+fn trust(program: &Path) -> Result<()> {
+    println!("Trusted: {}", trust::trust(program)?);
+    Ok(())
+}
+
+fn untrust(program: &Path) -> Result<()> {
+    let was = trust::untrust(program)?;
+    println!("{}: {}", if was { "No longer trusted" } else { "Was not trusted" }, program.display());
+    Ok(())
+}
+
+fn list(programs: Result<Vec<String>>, nothing: &str) -> Result<()> {
+    let list = programs?;
     if list.is_empty() {
-        println!("NetSentry has not blocked any program.");
+        println!("{nothing}");
     }
     for path in list {
         println!("{path}");
@@ -309,12 +336,21 @@ fn measure(duration: Duration, all: bool, pools: &PoolArgs) -> Result<ExitCode> 
 fn check(pools: &PoolArgs) -> Result<ExitCode> {
     let list = current_connections()?;
     let pools = pools.load()?;
+    let trusted = trust::trusted()?;
+    let mut left_out = 0;
     let findings: Vec<_> = (list.iter())
         .filter_map(|(c, program)| {
             let finding = risk::assess(c.remote, c.direction, &pools)?;
+            if program.path.as_ref().is_some_and(|path| trusted.iter().any(|t| same_path(t, path))) {
+                left_out += 1;
+                return None;
+            }
             Some((finding, Protocol::Tcp, c.remote.to_string(), c.pid, program.clone()))
         })
         .collect();
+    if left_out > 0 {
+        println!("Risky connections of trusted programs, not listed: {left_out}");
+    }
     if findings.is_empty() {
         println!("No connections to known mining pools or mining ports among {} TCP connections.", list.len());
         return Ok(ExitCode::SUCCESS);

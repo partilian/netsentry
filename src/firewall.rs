@@ -94,7 +94,7 @@ impl BlockedList {
 }
 
 /// The path that Windows reports for a running program: without links and short names.
-fn full_path(path: &Path) -> Result<String> {
+pub fn full_path(path: &Path) -> Result<String> {
     let full = path.canonicalize().with_context(|| format!("cannot find {}", path.display()))?;
     if !full.is_file() {
         bail!("{} is not a program", path.display());

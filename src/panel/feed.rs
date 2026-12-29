@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 use netsentry::blocking::same_path;
 use netsentry::message::{ConnectionInfo, Message, VERSION, connect};
 
+use crate::action::Change;
+
 const RECONNECT: Duration = Duration::from_secs(2);
 /// The service reports every second, so a longer silence means trouble.
 const SILENCE: Duration = Duration::from_secs(6);
@@ -74,7 +76,10 @@ fn read(pipe: &str, mut on_message: impl FnMut(Message)) -> &'static str {
     for line in BufReader::new(file).lines() {
         let Ok(line) = line else { break };
         match serde_json::from_str::<Message>(&line) {
-            Ok(message) if message.version == VERSION => on_message(message),
+            Ok(mut message) if message.version == VERSION => {
+                respect_trust(&mut message);
+                on_message(message);
+            }
             _ => return "The panel and the service have different versions: update the service",
         }
     }
@@ -96,6 +101,33 @@ pub fn risk(connection: &ConnectionInfo) -> Level {
 
 pub fn is_blocked(message: &Message, path: &str) -> bool {
     message.blocked.iter().flatten().any(|p| same_path(p, path))
+}
+
+pub fn is_trusted(message: &Message, path: &str) -> bool {
+    message.trusted.iter().flatten().any(|p| same_path(p, path))
+}
+
+/// Whether the service has noticed a change.
+pub fn is_known(message: &Message, path: &str, change: Change) -> bool {
+    match change {
+        Change::Block => is_blocked(message, path),
+        Change::Unblock => !is_blocked(message, path),
+        Change::Trust => is_trusted(message, path),
+        Change::Untrust => !is_trusted(message, path),
+    }
+}
+
+/// Connections of trusted programs are no risk. The reason stays, for the details.
+fn respect_trust(message: &mut Message) {
+    let trusted = message.trusted.take();
+    for c in &mut message.connections {
+        if let (Some(list), Some(path)) = (&trusted, &c.path)
+            && list.iter().any(|p| same_path(p, path))
+        {
+            c.risk = None;
+        }
+    }
+    message.trusted = trusted;
 }
 
 /// Identifies a connection from one state to the next.
@@ -201,7 +233,7 @@ mod tests {
     }
 
     fn message(connections: Vec<ConnectionInfo>) -> Message {
-        Message { version: VERSION, time_ms: 0, traffic_error: None, connections, programs: vec![], ports: vec![], blocked: None }
+        Message { version: VERSION, time_ms: 0, traffic_error: None, connections, programs: vec![], ports: vec![], blocked: None, trusted: None }
     }
 
     fn ips(groups: &[Group]) -> Vec<&str> {
@@ -249,6 +281,18 @@ mod tests {
         message.blocked = Some(vec!["C:\\A.exe".into()]);
         assert!(is_blocked(&message, "C:\\a.exe"));
         assert!(!is_blocked(&message, "C:\\b.exe"));
+    }
+
+    #[test]
+    fn trusted_programs_are_no_risk() {
+        let of = |path: &str| ConnectionInfo { path: Some(path.into()), reason: Some("why".into()), ..connection("1", "active", Some("high")) };
+        let mut message = message(vec![of("C:\\a.exe"), of("C:\\b.exe"), connection("2", "active", Some("medium"))]);
+        message.trusted = Some(vec!["c:\\A.exe".into()]);
+        respect_trust(&mut message);
+        let risks: Vec<_> = message.connections.iter().map(risk).collect();
+        assert_eq!(risks, [Level::Calm, Level::High, Level::Medium]);
+        assert_eq!(message.connections[0].reason.as_deref(), Some("why"));
+        assert!(is_trusted(&message, "C:\\a.exe") && !is_trusted(&message, "C:\\b.exe"));
     }
 
     #[test]

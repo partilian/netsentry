@@ -12,6 +12,7 @@ use crate::net::{self, Direction, Protocol};
 use crate::pools::Pools;
 use crate::process::{Processes, Program};
 use crate::risk;
+use crate::trust;
 use crate::traffic::{Bytes, Flow, Session};
 
 /// UDP has no connections, so a flow counts as one until it is silent for this long.
@@ -243,6 +244,7 @@ impl Collector {
             programs,
             ports,
             blocked: blocked.ok(),
+            trusted: trust::trusted().ok(),
         })
     }
 
