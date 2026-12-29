@@ -3,9 +3,9 @@
 NetSentry shows which program is behind every network connection of a Windows
 computer and points out connections to mining pools.
 
-This is the first step: a console collector. It only reads and never blocks
-anything. The background service, the side panel, alerts, history and blocking
-are not written yet.
+So far there are console commands and a background service that collects all the
+time. NetSentry only reads and never blocks anything. The side panel, alerts,
+history and blocking are not written yet.
 
 ## Commands
 
@@ -15,6 +15,11 @@ are not written yet.
 | `netsentry ports` | Open TCP and UDP ports, and whether they listen beyond this computer | no |
 | `netsentry traffic --seconds 10` | Bytes sent and received per program, TCP and UDP | yes |
 | `netsentry check` | Only connections to mining pools or mining ports | no |
+| `netsentry service install` | Installs or updates the service and starts it | yes |
+| `netsentry service status` | Whether the service is running | no |
+| `netsentry service uninstall` | Removes the service and its files | yes |
+| `netsentry watch` | What the service reports, once a second | no |
+| `netsentry serve` | The same as the service, but in a terminal | for traffic |
 
 `connections` and `traffic` leave out traffic within the computer; `--all`
 includes it. Without administrator rights some system processes have a name but
@@ -33,8 +38,11 @@ an error, so scripts can use it.
 
 A connection has an address but no name. NetSentry therefore looks for pool
 names in the DNS cache of Windows, which sends nothing to the network. Recent
-versions of Windows list the whole cache to administrators only. Without these
-rights NetSentry prints a warning and asks the cache about the main pool names.
+versions of Windows do not list the whole cache. NetSentry then prints a warning
+and asks the cache about the main pool names only.
+
+The service and `traffic` do better: they also see every name that programs look
+up through Windows while they run, so they recognize any server of a known pool.
 
 The cache forgets names after a while, so a miner that has been connected for
 hours may be missed. These options help:
@@ -45,17 +53,60 @@ hours may be missed. These options help:
   starts a comment.
 - `--mining-ports 3333,7777` replaces the list of ports.
 
+## The service
+
+`netsentry service install` copies the program to `Program Files\NetSentry` and
+starts it from there, now and with every start of Windows. The service has full
+rights, so its file must be where ordinary programs cannot replace it. After a
+new build, run the command again to update it.
+
+Problems are written to `service.log` in the same folder. The log starts anew
+with each start of the service. If the service fails, Windows starts it again.
+
+The service remembers the addresses of pools that programs have looked up, so a
+miner that connects while the service runs stays recognized. Other names are
+dropped at once.
+
+### The pipe
+
+Readers such as the panel open `\\.\pipe\netsentry` for reading. Each line is a
+JSON object with the whole current state, sent once a second:
+
+| Field | Meaning |
+| --- | --- |
+| `version` | 1. It grows when a change breaks readers; new fields do not |
+| `time_ms` | Milliseconds since 1970, UTC |
+| `traffic_error` | Why there are no traffic numbers, or `null` |
+| `connections` | Protocol, direction, addresses, state, PID, program, path, bytes per second, `risk` and `reason` |
+| `programs` | Bytes per program since the service started, and per second |
+| `ports` | Open ports, their programs and whether they are `reachable` |
+
+`risk` is `"medium"`, `"high"` or `null`. A UDP flow is listed until it is
+silent for 30 seconds. UDP that only comes in from the local network, such as
+announcements of devices, is not listed but counts in the totals. Traffic within
+the computer is left out.
+
+People who are logged on to the computer may read the pipe, so they see the
+connections of all its users. Nobody can write to it or open it over the
+network. Up to 16 readers can connect; a slow one misses states and does not
+hold up the others.
+
 ## Limits
 
 - The built-in pool list is short. A private pool or a proxy on an unusual port
   is not recognized.
 - Windows does not record who opened a connection. One on a port that this
   computer listens on counts as incoming.
-- Connections that open and close between two runs are not seen, except by
-  `traffic` while it measures.
+- TCP connections that open and close between two looks are not listed. Their
+  bytes still count in `traffic` and in the totals of the service.
 - Windows does not list remote addresses for UDP. Only `traffic` sees them.
 - `ports` does not look at the firewall, which may block a port shown as
   reachable from the network.
+
+- Windows reports traffic up to a second late. The bytes of a program that ran
+  for less than that may be counted under `(exited)`.
+- Programs that look names up on their own, for example over HTTPS, hide them
+  from NetSentry.
 
 ## Build
 
@@ -65,8 +116,17 @@ Install Rust and run:
 cargo build --release
 ```
 
-The program is `target\release\netsentry.exe`. The versions of `windows` and
-`ferrisetw` are held back so that the GNU toolchain works without MinGW.
+The program is `target\release\netsentry.exe`. Some libraries are held back so
+that the GNU toolchain works without MinGW, so keep `Cargo.lock` and do not run
+`cargo update`.
+
+A plain build contains the folder names of your computer, and with them your
+Windows user name. To build a program for others, use the script, which leaves
+them out and checks the result:
+
+```
+powershell -ExecutionPolicy Bypass -File build-release.ps1
+```
 
 ```
 cargo test

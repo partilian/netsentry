@@ -114,6 +114,10 @@ pub fn snapshot() -> Result<Snapshot> {
         let local = v6(row.ucLocalAddr, row.dwLocalPort);
         result.ports.push(OpenPort { protocol: Protocol::Udp, local, pid: row.dwOwningPid });
     }
+    // The ones that others can reach come first.
+    result.ports.sort_by_key(|p| (!p.reachable(), p.protocol == Protocol::Udp, p.local.port(), p.local, p.pid));
+    // Programs may open the same port several times, as browsers do for mDNS.
+    result.ports.dedup_by_key(|p| (p.protocol, p.local, p.pid));
     Ok(result)
 }
 

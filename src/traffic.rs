@@ -3,7 +3,8 @@
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow, bail};
@@ -18,9 +19,12 @@ use windows::Win32::System::Console::SetConsoleCtrlHandler;
 use crate::net::{Direction, Protocol};
 use crate::process::{Processes, Program};
 
-const SESSION: &str = "NetSentry";
 /// Microsoft-Windows-Kernel-Network
-const PROVIDER: &str = "7dd42a49-5329-4832-8dfd-43d979153a88";
+const NETWORK: &str = "7dd42a49-5329-4832-8dfd-43d979153a88";
+/// Microsoft-Windows-DNS-Client
+const DNS: &str = "1c95126e-7eea-49a9-a3fe-a378b03ddb4d";
+/// "DNS query is completed", also when the answer comes from the cache
+const DNS_COMPLETED: u16 = 3008;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Bytes {
@@ -48,16 +52,24 @@ pub struct Flow {
 }
 
 pub struct Traffic {
-    pub flows: HashMap<Flow, Bytes>,
-    pub programs: HashMap<u32, Program>,
+    pub flows: Vec<(Flow, Program, Bytes)>,
+    pub answers: Vec<Answer>,
     pub elapsed: Duration,
+}
+
+/// A name that some program looked up, and the addresses it got.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Answer {
+    pub name: String,
+    pub addresses: Vec<IpAddr>,
 }
 
 #[derive(Default)]
 struct Counter {
-    flows: HashMap<Flow, Bytes>,
-    programs: HashMap<u32, Program>,
+    flows: HashMap<Flow, (Program, Bytes)>,
+    answers: Vec<Answer>,
     processes: Processes,
+    local: HashSet<IpAddr>,
     unreadable: u64,
 }
 
@@ -99,73 +111,155 @@ fn read_event(record: &EventRecord, schemas: &SchemaLocator, local: &HashSet<IpA
     Some((Flow { pid, protocol, local_port, remote }, parser.try_parse("size").ok()?))
 }
 
-static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+type Handler = Box<dyn Fn() + Send + Sync>;
+static ON_INTERRUPT: OnceLock<Handler> = OnceLock::new();
 
 unsafe extern "system" fn on_console_event(_: u32) -> BOOL {
-    INTERRUPTED.store(true, Ordering::Relaxed);
+    if let Some(handler) = ON_INTERRUPT.get() {
+        handler();
+    }
     true.into()
 }
 
-pub fn measure(duration: Duration, local: HashSet<IpAddr>) -> Result<Traffic> {
-    let counter = Arc::new(Mutex::new(Counter::default()));
-    let start = || {
-        let counter = Arc::clone(&counter);
-        let local = local.clone();
-        let provider = Provider::by_guid(PROVIDER)
-            .add_callback(move |record: &EventRecord, schemas: &SchemaLocator| {
-                let Some((_, direction)) = kind_of(record.event_id()) else { return };
-                let Ok(mut counter) = counter.lock() else { return };
-                let Some((flow, size)) = read_event(record, schemas, &local) else {
-                    counter.unreadable += 1;
-                    return;
-                };
-                let counter = &mut *counter;
-                // Look the program up now: a short-lived process may be gone by the end.
-                counter.programs.entry(flow.pid).or_insert_with(|| counter.processes.get(flow.pid));
-                let bytes = counter.flows.entry(flow).or_default();
-                match direction {
-                    Direction::Out => bytes.sent += size as u64,
-                    Direction::In => bytes.received += size as u64,
-                }
-            })
-            .build();
-        UserTrace::new().named(SESSION.into()).enable(provider).start()
-    };
-    let (trace, handle) = match start() {
-        // A session outlives its program when that is killed. Remove it and start over.
-        Err(TraceError::EtwNativeError(EvntraceNativeError::AlreadyExist)) => {
-            stop_trace_by_name(SESSION).map_err(explain)?;
-            start()
-        }
-        other => other,
+/// Calls the handler on Ctrl+C, so that the trace session is not left behind.
+pub fn on_interrupt(handler: impl Fn() + Send + Sync + 'static) -> Result<()> {
+    if ON_INTERRUPT.set(Box::new(handler)).is_err() {
+        bail!("there is an interrupt handler already");
     }
-    .map_err(explain)?;
-
-    // Ctrl+C ends the measurement early instead of leaving the session behind.
-    // SAFETY: the handler only sets an atomic flag.
+    // SAFETY: Windows calls the function on a thread of its own, and it only uses a static.
     unsafe { SetConsoleCtrlHandler(Some(on_console_event), true)? };
+    Ok(())
+}
+
+/// A running trace session. Windows allows a session name once, so each user of this
+/// type needs a name of its own.
+pub struct Session {
+    counter: Arc<Mutex<Counter>>,
+    trace: UserTrace,
+    worker: JoinHandle<()>,
+}
+
+impl Session {
+    pub fn start(name: &str, local: HashSet<IpAddr>) -> Result<Session> {
+        let counter = Arc::new(Mutex::new(Counter { local, ..Counter::default() }));
+        let start = || {
+            let (flows, answers) = (Arc::clone(&counter), Arc::clone(&counter));
+            let on_event = move |record: &EventRecord, schemas: &SchemaLocator| count(&flows, record, schemas);
+            let network = Provider::by_guid(NETWORK).add_callback(on_event).build();
+            let on_answer = move |record: &EventRecord, schemas: &SchemaLocator| {
+                if let Some(answer) = read_answer(record, schemas)
+                    && let Ok(mut counter) = answers.lock()
+                {
+                    counter.answers.push(answer);
+                }
+            };
+            let dns = Provider::by_guid(DNS).add_callback(on_answer).build();
+            UserTrace::new().named(name.into()).enable(network).enable(dns).start()
+        };
+        let (trace, handle) = match start() {
+            // A session outlives its program when that is killed. Remove it and start over.
+            Err(TraceError::EtwNativeError(EvntraceNativeError::AlreadyExist)) => {
+                stop_trace_by_name(name).map_err(explain)?;
+                start()
+            }
+            other => other,
+        }
+        .map_err(explain)?;
+        let worker = std::thread::spawn(move || {
+            let _ = UserTrace::process_from_handle(handle);
+        });
+        Ok(Session { counter, trace, worker })
+    }
+
+    /// False when something outside has stopped the session.
+    pub fn is_running(&self) -> bool {
+        !self.worker.is_finished()
+    }
+
+    /// Takes what was counted since the last call.
+    pub fn take(&self) -> Vec<(Flow, Program, Bytes)> {
+        take(&self.counter)
+    }
+
+    /// Takes the DNS answers since the last call.
+    pub fn take_answers(&self) -> Vec<Answer> {
+        self.counter.lock().map(|mut c| std::mem::take(&mut c.answers)).unwrap_or_default()
+    }
+
+    /// Updates what changes over time: the computer's addresses and its processes.
+    pub fn refresh(&self, local: HashSet<IpAddr>) {
+        if let Ok(mut counter) = self.counter.lock() {
+            counter.local = local;
+            counter.processes.refresh();
+        }
+    }
+
+    pub fn stop(self) -> Result<(Vec<(Flow, Program, Bytes)>, Vec<Answer>)> {
+        self.trace.stop().map_err(explain)?;
+        // The worker returns after it has delivered the events that are still buffered.
+        let _ = self.worker.join();
+        let (unreadable, answers) =
+            self.counter.lock().map(|mut c| (c.unreadable, std::mem::take(&mut c.answers))).unwrap_or_default();
+        if unreadable > 0 {
+            eprintln!("warning: {unreadable} network events could not be read, the totals are too low");
+        }
+        Ok((take(&self.counter), answers))
+    }
+}
+
+fn take(counter: &Mutex<Counter>) -> Vec<(Flow, Program, Bytes)> {
+    let Ok(mut counter) = counter.lock() else { return Vec::new() };
+    counter.flows.drain().map(|(flow, (program, bytes))| (flow, program, bytes)).collect()
+}
+
+fn read_answer(record: &EventRecord, schemas: &SchemaLocator) -> Option<Answer> {
+    if record.event_id() != DNS_COMPLETED {
+        return None;
+    }
+    let schema = schemas.event_schema(record).ok()?;
+    let parser = Parser::create(record, &schema);
+    let results: String = parser.try_parse("QueryResults").ok()?;
+    let addresses = parse_addresses(&results);
+    (!addresses.is_empty()).then_some(Answer { name: parser.try_parse("QueryName").ok()?, addresses })
+}
+
+/// Results look like "type:  5 other.name;::ffff:192.0.2.1;2001:db8::1;".
+fn parse_addresses(results: &str) -> Vec<IpAddr> {
+    results.split(';').filter_map(|r| r.trim().parse::<IpAddr>().ok()).map(|ip| ip.to_canonical()).collect()
+}
+
+fn count(counter: &Mutex<Counter>, record: &EventRecord, schemas: &SchemaLocator) {
+    let Some((_, direction)) = kind_of(record.event_id()) else { return };
+    let Ok(mut counter) = counter.lock() else { return };
+    let counter = &mut *counter;
+    let Some((flow, size)) = read_event(record, schemas, &counter.local) else {
+        counter.unreadable += 1;
+        return;
+    };
+    // Look the program up now: a short-lived process may be gone a moment later.
+    let entry = counter.flows.entry(flow);
+    let (_, bytes) = entry.or_insert_with(|| (counter.processes.get(flow.pid), Bytes::default()));
+    match direction {
+        Direction::Out => bytes.sent += size as u64,
+        Direction::In => bytes.received += size as u64,
+    }
+}
+
+pub fn measure(duration: Duration, local: HashSet<IpAddr>) -> Result<Traffic> {
+    let session = Session::start("NetSentry", local)?;
+    let interrupted = Arc::new(AtomicBool::new(false));
+    let flag = Arc::clone(&interrupted);
+    on_interrupt(move || flag.store(true, Ordering::Relaxed))?;
     let began = Instant::now();
-    let worker = std::thread::spawn(move || UserTrace::process_from_handle(handle));
-    while began.elapsed() < duration && !INTERRUPTED.load(Ordering::Relaxed) {
-        if worker.is_finished() {
+    while began.elapsed() < duration && !interrupted.load(Ordering::Relaxed) {
+        if !session.is_running() {
             bail!("the measurement was stopped from outside, perhaps by another netsentry");
         }
         std::thread::sleep(Duration::from_millis(50).min(duration.saturating_sub(began.elapsed())));
     }
     let elapsed = began.elapsed();
-    trace.stop().map_err(explain)?;
-    // The worker returns after it has delivered the events that are still buffered.
-    let _ = worker.join();
-
-    let mut counter = counter.lock().map_err(|_| anyhow!("the event handler failed"))?;
-    if counter.unreadable > 0 {
-        eprintln!("warning: {} network events could not be read, the totals are too low", counter.unreadable);
-    }
-    Ok(Traffic {
-        flows: std::mem::take(&mut counter.flows),
-        programs: std::mem::take(&mut counter.programs),
-        elapsed,
-    })
+    let (flows, answers) = session.stop()?;
+    Ok(Traffic { flows, answers, elapsed })
 }
 
 fn explain(error: TraceError) -> anyhow::Error {
@@ -206,6 +300,13 @@ mod tests {
         assert_eq!(orient(at("10.0.0.5:5353"), group, &local), (5353, group));
     }
 
+    #[test]
+    fn reads_addresses_from_dns_results() {
+        let ips = parse_addresses("type:  5 pool.example.net;::ffff:192.0.2.1;2001:db8::1;");
+        assert_eq!(ips, [at("192.0.2.1:0").ip(), at("[2001:db8::1]:0").ip()]);
+        assert!(parse_addresses("").is_empty());
+    }
+
     /// Needs administrator rights: cargo test -- --ignored
     #[test]
     #[ignore]
@@ -214,6 +315,7 @@ mod tests {
         const UDP: usize = 1000;
         let ends = std::thread::spawn(|| {
             std::thread::sleep(Duration::from_secs(1));
+            let _ = std::net::ToSocketAddrs::to_socket_addrs("example.com:80").unwrap();
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
             let server = listener.local_addr().unwrap();
             let sender = std::thread::spawn(move || {
@@ -230,9 +332,10 @@ mod tests {
         });
         let traffic = measure(Duration::from_secs(4), crate::net::local_addresses().unwrap()).unwrap();
         let (tcp, udp) = ends.join().unwrap();
+        assert!(traffic.answers.iter().any(|a| a.name == "example.com"), "{:?}", traffic.answers);
         let sum = |protocol, port: u16| {
             let mut sum = Bytes::default();
-            for (flow, bytes) in &traffic.flows {
+            for (flow, _, bytes) in &traffic.flows {
                 let touches = flow.local_port == port || flow.remote.port() == port;
                 if flow.pid == std::process::id() && flow.protocol == protocol && touches {
                     sum.add(*bytes);

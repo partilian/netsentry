@@ -142,6 +142,15 @@ impl Pools {
         listed.map(|_| ())
     }
 
+    /// Remembers the addresses if the name belongs to a pool.
+    pub fn add_answer(&mut self, name: &str, addresses: &[IpAddr]) {
+        if self.domain_of(name).is_some() {
+            for ip in addresses.iter().filter(|ip| crate::net::is_public(**ip)) {
+                self.addresses.insert(*ip, name.trim_end_matches('.').to_ascii_lowercase());
+            }
+        }
+    }
+
     /// Asks DNS for the addresses of known pool servers. Returns how many names resolved.
     pub fn resolve(&mut self) -> usize {
         let lookups: Vec<_> = (self.servers.iter().cloned())
@@ -191,9 +200,8 @@ fn cached_names() -> Result<BTreeSet<String>> {
         let get_table: GetTable = std::mem::transmute(function);
         let mut entry: *mut CacheEntry = std::ptr::null_mut();
         if get_table(&mut entry) == 0 {
-            // Recent versions of Windows show the list to administrators only. An empty
-            // cache looks the same, but the entries of the hosts file keep it filled.
-            bail!("Windows did not list it, which may need administrator rights");
+            // Recent versions of Windows refuse, even to the system account.
+            bail!("Windows did not list all names in it");
         }
         while !entry.is_null() {
             let next = (*entry).next;
@@ -261,6 +269,17 @@ mod tests {
         pools.add_list("\u{feff}# mine\nPool.Example.net  # test\n\n203.0.113.7\n").unwrap();
         assert_eq!(pools.domain_of("eu.pool.example.net"), Some("pool.example.net"));
         assert_eq!(pools.name_of("203.0.113.7".parse().unwrap()), Some("203.0.113.7"));
+    }
+
+    #[test]
+    fn remembers_answers_for_pools_only() {
+        let mut pools = Pools::default();
+        let ip: IpAddr = "8.8.4.4".parse().unwrap();
+        pools.add_answer("www.example.com", &[ip]);
+        assert_eq!(pools.name_of(ip), None);
+        pools.add_answer("Rx.Unmineable.com", &[ip, "0.0.0.0".parse().unwrap()]);
+        assert_eq!(pools.name_of(ip), Some("rx.unmineable.com"));
+        assert_eq!(pools.name_of("0.0.0.0".parse().unwrap()), None);
     }
 
     #[test]

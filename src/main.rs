@@ -1,7 +1,11 @@
+mod client;
+mod collector;
 mod net;
 mod pools;
 mod process;
 mod risk;
+mod server;
+mod service;
 mod traffic;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -53,6 +57,33 @@ enum Command {
         #[command(flatten)]
         pools: PoolArgs,
     },
+    /// Install, remove or check the background service
+    #[command(subcommand)]
+    Service(ServiceCommand),
+    /// Collect in this terminal instead of the service, until Ctrl+C
+    Serve,
+    /// Show what the service reports, once a second
+    Watch {
+        /// Print the raw messages, one JSON object per line
+        #[arg(long)]
+        json: bool,
+        /// Stop after this many messages
+        #[arg(long)]
+        count: Option<u64>,
+    },
+    /// Windows starts the service with this command
+    #[command(hide = true)]
+    RunService,
+}
+
+#[derive(Subcommand)]
+enum ServiceCommand {
+    /// Copy the program to Program Files and start it as a service, or update it there
+    Install,
+    /// Stop the service and remove it with its files
+    Uninstall,
+    /// Show whether the service is running
+    Status,
 }
 
 #[derive(Args)]
@@ -93,11 +124,21 @@ fn main() -> ExitCode {
         Command::Ports => ports(),
         Command::Traffic { seconds, all, pools } => measure(Duration::from_secs(seconds), all, &pools),
         Command::Check { pools } => check(&pools),
+        Command::Service(ServiceCommand::Install) => done(service::install()),
+        Command::Service(ServiceCommand::Uninstall) => done(service::uninstall()),
+        Command::Service(ServiceCommand::Status) => done(service::status()),
+        Command::Serve => done(server::serve_in_terminal()),
+        Command::Watch { json, count } => done(client::watch(json, count)),
+        Command::RunService => done(service::run()),
     };
     result.unwrap_or_else(|error| {
         eprintln!("error: {error:#}");
         ExitCode::FAILURE
     })
+}
+
+fn done(result: Result<()>) -> Result<ExitCode> {
+    result.map(|()| ExitCode::SUCCESS)
 }
 
 /// Connections with their programs. Taken before any DNS work, which can take long
@@ -143,10 +184,7 @@ fn connections(all: bool, pools: &PoolArgs) -> Result<ExitCode> {
 }
 
 fn ports() -> Result<ExitCode> {
-    let mut list = net::snapshot()?.ports;
-    list.sort_by_key(|p| (!p.reachable(), p.protocol == Protocol::Udp, p.local.port(), p.local, p.pid));
-    // Programs may open the same port several times, as browsers do for mDNS.
-    list.dedup_by_key(|p| (p.protocol, p.local, p.pid));
+    let list = net::snapshot()?.ports;
     let mut processes = Processes::default();
     let mut table = Table::new(&["REACHABLE FROM", "PROTO", "LOCAL", "PROGRAM", "PID", "PATH"]);
     for port in list {
@@ -168,14 +206,17 @@ fn measure(duration: Duration, all: bool, pools: &PoolArgs) -> Result<ExitCode> 
     let mut pools = pools.load()?;
     let local = net::local_addresses()?;
     let mut traffic = traffic::measure(duration, local.clone())?;
-    traffic.flows.retain(|flow, _| all || !local.contains(&flow.remote.ip()));
+    traffic.flows.retain(|(flow, ..)| all || !local.contains(&flow.remote.ip()));
     // Names looked up during the measurement are in the cache now.
+    for answer in &traffic.answers {
+        pools.add_answer(&answer.name, &answer.addresses);
+    }
     // A failure has been reported already.
     let _ = pools.add_from_dns_cache();
 
     let mut programs: HashMap<Program, (BTreeSet<u32>, Bytes)> = HashMap::new();
-    for (flow, bytes) in &traffic.flows {
-        let (pids, sum) = programs.entry(traffic.programs[&flow.pid].clone()).or_default();
+    for (flow, program, bytes) in &traffic.flows {
+        let (pids, sum) = programs.entry(program.clone()).or_default();
         pids.insert(flow.pid);
         sum.add(*bytes);
     }
@@ -202,13 +243,12 @@ fn measure(duration: Duration, all: bool, pools: &PoolArgs) -> Result<ExitCode> 
     let listening: HashSet<(Protocol, u16)> =
         net::snapshot()?.ports.iter().map(|p| (p.protocol, p.local.port())).collect();
     let mut findings = Vec::new();
-    for flow in traffic.flows.keys() {
+    for (flow, program, _) in &traffic.flows {
         // Every UDP socket looks like an open port, so UDP counts as outgoing.
         let incoming = flow.protocol == Protocol::Tcp && listening.contains(&(flow.protocol, flow.local_port));
         let direction = if incoming { Direction::In } else { Direction::Out };
         if let Some(finding) = risk::assess(flow.remote, direction, &pools) {
-            let program = traffic.programs[&flow.pid].clone();
-            findings.push((finding, flow.protocol, flow.remote.to_string(), flow.pid, program));
+            findings.push((finding, flow.protocol, flow.remote.to_string(), flow.pid, program.clone()));
         }
     }
     if !findings.is_empty() {
