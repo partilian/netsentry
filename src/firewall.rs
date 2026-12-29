@@ -313,14 +313,18 @@ mod tests {
         let curl = folder.join("blocked curl.exe");
         std::fs::copy(Path::new(&std::env::var("SystemRoot").unwrap()).join(r"System32\curl.exe"), &curl).unwrap();
         /// Whatever happens, no rule and no file stays behind.
-        struct Clean<'a>(&'a Path);
+        struct Clean<'a>(&'a Path, Option<std::process::Child>);
         impl Drop for Clean<'_> {
             fn drop(&mut self) {
+                if let Some(open) = &mut self.1 {
+                    let _ = open.kill();
+                    let _ = open.wait();
+                }
                 let _ = unblock(self.0);
                 let _ = std::fs::remove_dir_all(self.0.parent().unwrap());
             }
         }
-        let _clean = Clean(&curl);
+        let mut clean = Clean(&curl, None);
         let connects = || {
             let mut command = Command::new(&curl);
             command.args(["-s", "-o", "NUL", "--connect-timeout", "8", "https://github.com"]);
@@ -329,11 +333,12 @@ mod tests {
         assert!(connects(), "no internet");
 
         // A download that would take minutes
-        let mut open = Command::new(&curl)
+        let open = Command::new(&curl)
             .args(["-s", "-o", "NUL", "--limit-rate", "100k", "https://speed.cloudflare.com/__down?bytes=50000000"])
             .stdout(Stdio::null())
             .spawn()
             .unwrap();
+        let open = clean.1.insert(open);
         std::thread::sleep(Duration::from_secs(3));
         assert!(open.try_wait().unwrap().is_none(), "the download ended too early");
 
@@ -345,8 +350,6 @@ mod tests {
         assert!(!connects(), "a new connection got through");
         std::thread::sleep(Duration::from_secs(2));
         let ended = open.try_wait().unwrap().is_some();
-        let _ = open.kill();
-        let _ = open.wait();
         println!("the open connection was closed: {ended}");
 
         assert!(unblock(&curl).unwrap());
