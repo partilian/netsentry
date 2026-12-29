@@ -110,6 +110,7 @@ section { padding-block: clamp(70px, 9vw, 130px); }
 .tile p { margin-top: 10px; max-width: 31em; color: var(--soft); font-size: 16.5px; }
 .tile .art { flex: 1; display: grid; align-items: center; margin-top: 26px; }
 .tile.full { grid-column: 1 / -1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 30px clamp(30px, 6vw, 90px); align-items: center; } .tile.full b { color: var(--ink); font-weight: 600; } .signs small { display: block; color: var(--soft); font-size: 14px; } .chip { align-self: center; padding: 6px 14px; border-radius: 6px; background: #ffffff17; font-weight: 600; font-size: 14.5px; }
+.toast { display: flex; gap: 15px; padding: 17px 19px; border-radius: 10px; border: 1px solid #ffffff1f; background: #2b2b2f; box-shadow: 0 18px 40px #0009; font-size: 15px; } .toast i { flex: none; width: 22px; height: 22px; margin-top: 2px; border-radius: 50%; background: #e84545; } .toast strong, .toast span { display: block; } .toast strong { font-weight: 600; overflow-wrap: anywhere; } .toast span { color: var(--soft); }
 .glow { background: radial-gradient(ellipse 70% 60% at 50% 88%, color-mix(in oklab, var(--a) 26%, transparent), transparent), linear-gradient(#131316, #0c0c0e); }
 .nodes { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; text-align: center; font-size: 15px; font-weight: 600; }
 .nodes div small { display: block; font-weight: 400; color: var(--soft); font-size: 14px; }
