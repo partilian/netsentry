@@ -20,6 +20,8 @@ const LEAVE: Duration = Duration::from_millis(500);
 pub struct Placement {
     pub open: bool,
     pub pinned: bool,
+    /// Stays while Windows asks the user something.
+    held: bool,
     /// How far the panel is out and the strip is grown, from 0 to 1.
     out: f32,
     grown: f32,
@@ -41,6 +43,7 @@ impl Placement {
         Placement {
             open: false,
             pinned: false,
+            held: false,
             out: 0.0,
             grown: 0.0,
             updated: Instant::now(),
@@ -59,6 +62,14 @@ impl Placement {
             self.entered = false;
             self.left = None;
         }
+    }
+
+    pub fn hold(&mut self, held: bool) {
+        if self.held && !held {
+            // The cursor went elsewhere to answer, so it may take its time to come back.
+            self.entered = false;
+        }
+        self.held = held;
     }
 
     /// How far the panel is out, from 0 to 1.
@@ -133,8 +144,8 @@ impl Placement {
     }
 
     fn should_hide(&mut self, inside: bool, now: Instant) -> bool {
-        if inside {
-            self.entered = true;
+        if inside || self.held {
+            self.entered |= inside;
             self.left = None;
             return false;
         }

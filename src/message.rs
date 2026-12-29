@@ -22,6 +22,10 @@ pub struct Message {
     pub connections: Vec<ConnectionInfo>,
     pub programs: Vec<ProgramInfo>,
     pub ports: Vec<PortInfo>,
+    /// Files of the programs that NetSentry has blocked. Missing if they are unknown, or
+    /// if the service is older than 0.2.
+    #[serde(default)]
+    pub blocked: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

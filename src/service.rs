@@ -7,16 +7,16 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
+use netsentry::blocking::installed_program;
 use tokio::sync::watch;
 use windows_service::service::*;
 use windows_service::service_control_handler::{self, ServiceControlHandlerResult};
 use windows_service::service_manager::{ServiceManager, ServiceManagerAccess};
 use windows_service::{define_windows_service, service_dispatcher};
 
-use crate::server;
+use crate::{firewall, server};
 
 const NAME: &str = "NetSentry";
-const EXE: &str = "netsentry.exe";
 const LOG: &str = "service.log";
 const ERROR_ACCESS_DENIED: i32 = 5;
 const ERROR_SERVICE_NOT_CONTROLLED: i32 = 1063;
@@ -98,9 +98,11 @@ fn log(text: &str) {
     }
 }
 
-fn folder() -> Result<PathBuf> {
-    let base = std::env::var_os("ProgramW6432").or_else(|| std::env::var_os("ProgramFiles"));
-    Ok(PathBuf::from(base.context("the Program Files folder is unknown")?).join(NAME))
+/// The installed program and its folder
+fn target() -> Result<(PathBuf, PathBuf)> {
+    let target = installed_program().context("the Program Files folder is unknown")?;
+    let folder = target.parent().context("the Program Files folder is unknown")?.to_path_buf();
+    Ok((target, folder))
 }
 
 pub fn install() -> Result<()> {
@@ -112,8 +114,7 @@ pub fn install() -> Result<()> {
     }
 
     // The service runs with full rights, so its file must be where ordinary programs cannot replace it.
-    let folder = folder()?;
-    let target = folder.join(EXE);
+    let (target, folder) = target()?;
     std::fs::create_dir_all(&folder).with_context(|| format!("cannot create {}", folder.display()))?;
     let source = std::env::current_exe()?;
     if !same_file(&source, &target) {
@@ -167,10 +168,15 @@ pub fn uninstall() -> Result<()> {
         }
         None => println!("The service is not installed."),
     }
+    // Without NetSentry there would be nothing to undo the blocking with.
+    let blocked = firewall::blocked()?;
+    firewall::unblock_all()?;
+    for path in blocked {
+        println!("No longer blocked: {path}");
+    }
     // Only our own files: the folder stays if there is anything else in it.
-    let folder = folder()?;
-    for name in [EXE, LOG] {
-        let path = folder.join(name);
+    let (target, folder) = target()?;
+    for path in [target, folder.join(LOG)] {
         if path.exists() && retry(|| std::fs::remove_file(&path)).is_err() {
             println!("Delete {} yourself, it is in use.", path.display());
         }

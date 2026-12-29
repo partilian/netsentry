@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 use std::ffi::c_void;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4};
 
 use anyhow::{Result, bail};
 use windows::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, NO_ERROR};
@@ -67,6 +67,23 @@ pub struct Connection {
 pub struct Snapshot {
     pub connections: Vec<Connection>,
     pub ports: Vec<OpenPort>,
+}
+
+/// Ends a connection as if the network had. Needs administrator rights, IPv4 only.
+pub fn close(connection: &Connection) -> bool {
+    const DELETE: u32 = 12;
+    let (SocketAddr::V4(local), SocketAddr::V4(remote)) = (connection.local, connection.remote) else { return false };
+    let address = |a: SocketAddrV4| u32::from_ne_bytes(a.ip().octets());
+    let port = |a: SocketAddrV4| a.port().to_be() as u32;
+    let row = MIB_TCPROW_LH {
+        Anonymous: MIB_TCPROW_LH_0 { dwState: DELETE },
+        dwLocalAddr: address(local),
+        dwLocalPort: port(local),
+        dwRemoteAddr: address(remote),
+        dwRemotePort: port(remote),
+    };
+    // SAFETY: Windows only reads the row.
+    unsafe { SetTcpEntry(&row) == NO_ERROR.0 }
 }
 
 const LISTEN: u32 = 2;

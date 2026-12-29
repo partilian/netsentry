@@ -1,5 +1,6 @@
 mod client;
 mod collector;
+mod firewall;
 mod net;
 mod pools;
 mod process;
@@ -9,13 +10,15 @@ mod service;
 mod traffic;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
 use anyhow::Result;
 use clap::{Args, Parser, Subcommand};
+use netsentry::blocking::EXIT_FIREWALL_OFF;
 
+use firewall::Outcome;
 use net::{Connection, Direction, Protocol};
 use pools::Pools;
 use process::{Processes, Program};
@@ -57,6 +60,18 @@ enum Command {
         #[command(flatten)]
         pools: PoolArgs,
     },
+    /// Block all connections of a program with the Windows Firewall (needs administrator rights)
+    Block {
+        /// The file of the program
+        program: PathBuf,
+    },
+    /// Undo the blocking of a program (needs administrator rights)
+    Unblock {
+        /// The file of the program, as "netsentry blocked" shows it
+        program: PathBuf,
+    },
+    /// List the programs that NetSentry has blocked
+    Blocked,
     /// Install, remove or check the background service
     #[command(subcommand)]
     Service(ServiceCommand),
@@ -124,6 +139,9 @@ fn main() -> ExitCode {
         Command::Ports => ports(),
         Command::Traffic { seconds, all, pools } => measure(Duration::from_secs(seconds), all, &pools),
         Command::Check { pools } => check(&pools),
+        Command::Block { program } => block(&program),
+        Command::Unblock { program } => done(unblock(&program)),
+        Command::Blocked => done(blocked()),
         Command::Service(ServiceCommand::Install) => done(service::install()),
         Command::Service(ServiceCommand::Uninstall) => done(service::uninstall()),
         Command::Service(ServiceCommand::Status) => done(service::status()),
@@ -139,6 +157,36 @@ fn main() -> ExitCode {
 
 fn done(result: Result<()>) -> Result<ExitCode> {
     result.map(|()| ExitCode::SUCCESS)
+}
+
+fn block(program: &Path) -> Result<ExitCode> {
+    match firewall::block(program)? {
+        Outcome::Blocked(path) => {
+            println!("Blocked: {path}");
+            Ok(ExitCode::SUCCESS)
+        }
+        Outcome::FirewallOff => {
+            eprintln!("error: the Windows Firewall is off, so it cannot block anything");
+            Ok(ExitCode::from(EXIT_FIREWALL_OFF))
+        }
+    }
+}
+
+fn unblock(program: &Path) -> Result<()> {
+    let was = firewall::unblock(program)?;
+    println!("{}: {}", if was { "No longer blocked" } else { "Was not blocked by NetSentry" }, program.display());
+    Ok(())
+}
+
+fn blocked() -> Result<()> {
+    let list = firewall::blocked()?;
+    if list.is_empty() {
+        println!("NetSentry has not blocked any program.");
+    }
+    for path in list {
+        println!("{path}");
+    }
+    Ok(())
 }
 
 /// Connections with their programs. Taken before any DNS work, which can take long

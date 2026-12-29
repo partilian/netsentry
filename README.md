@@ -4,9 +4,9 @@ NetSentry shows which program is behind every network connection of a Windows
 computer and points out connections to mining pools.
 
 There are console commands, a background service that collects all the time, and
-a panel at the edge of the screen. NetSentry only reads and never blocks
-anything. Pop-up alerts, countries of addresses, history and blocking are not
-written yet.
+a panel at the edge of the screen. You can block a program with the Windows
+Firewall and undo it; NetSentry never blocks anything by itself. Pop-up alerts,
+countries of addresses and history are not written yet.
 
 **[partilian.github.io/netsentry](https://partilian.github.io/netsentry/)** has a demo and
 the [install guide](https://partilian.github.io/netsentry/install.html).
@@ -38,6 +38,9 @@ release page shows the SHA-256 of the file; compare it with
 | `netsentry ports` | Open TCP and UDP ports, and whether they listen beyond this computer | no |
 | `netsentry traffic --seconds 10` | Bytes sent and received per program, TCP and UDP | yes |
 | `netsentry check` | Only connections to mining pools or mining ports | no |
+| `netsentry block FILE` | Blocks all connections of a program | yes |
+| `netsentry unblock FILE` | Undoes it | yes |
+| `netsentry blocked` | The programs that NetSentry has blocked | no |
 | `netsentry service install` | Installs or updates the service and starts it | yes |
 | `netsentry service status` | Whether the service is running | no |
 | `netsentry service uninstall` | Removes the service and its files | yes |
@@ -76,6 +79,21 @@ hours may be missed. These options help:
   starts a comment.
 - `--mining-ports 3333,7777` replaces the list of ports.
 
+## Blocking
+
+`netsentry block FILE` adds two rules to the Windows Firewall, one for each
+direction, and closes the open IPv4 connections of the program. In the panel,
+click a connection and then **Block program**; blocked programs are listed at the
+end with a button to undo it. Windows asks for administrator rights each time.
+
+- The rules belong to one file. If an update moves the program to another folder,
+  block it again.
+- The rules work without NetSentry too. `netsentry service uninstall` removes them.
+- Parts of Windows that the network needs, such as `svchost.exe`, cannot be blocked.
+- If the Windows Firewall is off, `block` changes nothing and exits with 4.
+  NetSentry does not notice when another firewall has taken its place.
+- NetSentry never touches rules that it has not made.
+
 ## The service
 
 `netsentry service install` copies the program to `Program Files\NetSentry` and
@@ -103,6 +121,7 @@ JSON object with the whole current state, sent once a second:
 | `connections` | Protocol, direction, addresses, state, PID, program, path, bytes per second, `risk` and `reason` |
 | `programs` | Bytes per program since the service started, and per second |
 | `ports` | Open ports, their programs and whether they are `reachable` |
+| `blocked` | Files of the programs that NetSentry has blocked, or `null` if unknown |
 
 `risk` is `"medium"`, `"high"` or `null`. A UDP flow is listed until it is
 silent for 30 seconds. UDP that only comes in from the local network, such as
@@ -111,12 +130,13 @@ the computer is left out.
 
 People who are logged on to the computer may read the pipe, so they see the
 connections of all its users. Nobody can write to it or open it over the
-network. Up to 16 readers can connect; a slow one misses states and does not
+network, and the service takes no orders. Up to 16 readers can connect; a slow one misses states and does not
 hold up the others.
 
 ## The panel
 
-Start `netsentry-panel.exe`. It needs the service but no administrator rights.
+Start `netsentry-panel.exe`. It needs the service, and administrator rights only
+to block a program.
 
 - A thin strip stays at the right edge of the main screen. It is green when all is
   calm, yellow for medium risk, red for high risk and grey without data. The icon
@@ -180,8 +200,9 @@ cargo test
 cargo test -- --ignored
 ```
 
-The second command checks the traffic counter against transfers of a known size
-and needs a terminal opened as administrator.
+The second command checks the traffic counter against transfers of a known size,
+and blocks and unblocks a copy of curl. It needs a terminal opened as
+administrator and the internet.
 
 ## License
 

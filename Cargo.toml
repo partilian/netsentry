@@ -1,6 +1,6 @@
 [package]
 name = "netsentry"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "GPL-2.0-or-later"
 description = "Shows which program is behind every network connection on Windows"
@@ -34,12 +34,16 @@ windows = { version = "0.58", features = [
     "Win32_NetworkManagement_Dns",
     "Win32_NetworkManagement_IpHelper",
     "Win32_NetworkManagement_Ndis",
+    "Win32_NetworkManagement_WindowsFirewall",
     "Win32_Networking_WinSock",
     "Win32_Graphics_Gdi",
+    "Win32_Security",
     "Win32_Security_Authorization",
+    "Win32_System_Com",
     "Win32_System_Console",
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
     "Win32_System_Threading",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",

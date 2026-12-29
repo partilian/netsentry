@@ -8,6 +8,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use netsentry::blocking::same_path;
 use netsentry::message::{ConnectionInfo, Message, VERSION, connect};
 
 const RECONNECT: Duration = Duration::from_secs(2);
@@ -91,6 +92,10 @@ pub fn risk(connection: &ConnectionInfo) -> Level {
         Some(_) => Level::Medium,
         None => Level::Calm,
     }
+}
+
+pub fn is_blocked(message: &Message, path: &str) -> bool {
+    message.blocked.iter().flatten().any(|p| same_path(p, path))
 }
 
 /// Identifies a connection from one state to the next.
@@ -196,7 +201,7 @@ mod tests {
     }
 
     fn message(connections: Vec<ConnectionInfo>) -> Message {
-        Message { version: VERSION, time_ms: 0, traffic_error: None, connections, programs: vec![], ports: vec![] }
+        Message { version: VERSION, time_ms: 0, traffic_error: None, connections, programs: vec![], ports: vec![], blocked: None }
     }
 
     fn ips(groups: &[Group]) -> Vec<&str> {
@@ -235,6 +240,15 @@ mod tests {
         let list =
             vec![connection("1", "time-wait", Some("medium")), connection("2", "time-wait", None), connection("3", "active", None)];
         assert_eq!(ips(&arrange(&message(list), &mut Order::default(), true)), ["1", "3"]);
+    }
+
+    #[test]
+    fn blocked_programs_are_known_by_file() {
+        let mut message = message(vec![]);
+        assert!(!is_blocked(&message, "C:\\a.exe"));
+        message.blocked = Some(vec!["C:\\A.exe".into()]);
+        assert!(is_blocked(&message, "C:\\a.exe"));
+        assert!(!is_blocked(&message, "C:\\b.exe"));
     }
 
     #[test]

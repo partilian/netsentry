@@ -7,6 +7,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use anyhow::Result;
 use netsentry::message::{ConnectionInfo, Message, PortInfo, ProgramInfo, VERSION};
 
+use crate::firewall::BlockedList;
 use crate::net::{self, Direction, Protocol};
 use crate::pools::Pools;
 use crate::process::{Processes, Program};
@@ -36,6 +37,8 @@ pub struct Collector {
     processes: Processes,
     totals: HashMap<Program, Bytes>,
     udp: HashMap<Flow, UdpFlow>,
+    blocked: BlockedList,
+    blocked_error: bool,
     last: Instant,
     log: fn(&str),
 }
@@ -54,6 +57,8 @@ impl Collector {
             processes: Processes::default(),
             totals: HashMap::new(),
             udp: HashMap::new(),
+            blocked: BlockedList::default(),
+            blocked_error: false,
             last: now,
             log,
         }
@@ -223,6 +228,13 @@ impl Collector {
                 }
             })
             .collect();
+        let blocked = self.blocked.get();
+        if let Err(error) = &blocked
+            && !self.blocked_error
+        {
+            (self.log)(&format!("the blocked programs are unknown: {error:#}"));
+        }
+        self.blocked_error = blocked.is_err();
         Ok(Message {
             version: VERSION,
             time_ms: SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64,
@@ -230,6 +242,7 @@ impl Collector {
             connections,
             programs,
             ports,
+            blocked: blocked.ok(),
         })
     }
 
