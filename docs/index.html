@@ -18,7 +18,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <div class="top"><div class="wrap">
   <a class="brand" href="./"><svg viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="13" cy="13" r="11.4"/><path d="M13 13V4.5" stroke-linecap="round"/><circle cx="17.6" cy="8.6" r="2.6" fill="var(--a)" stroke="none"/></svg>NetSentry</a>
-  <a class="pill" href="https://github.com/partilian/netsentry/releases/latest">v0.3.0</a>
+  <a class="pill" href="https://github.com/partilian/netsentry/releases/latest">v0.4.0</a>
   <nav aria-label="Main"><a href="#demo">Demo</a><a href="#features">Features</a><a href="#commands">Commands</a><a href="install.html">Install guide</a></nav>
   <a class="button quiet" href="https://github.com/partilian/netsentry"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>GitHub</a>
 </div></div>
@@ -27,8 +27,8 @@
   <div class="wrap">
     <h1>Know which program is behind every connection</h1>
     <p class="lead">NetSentry is a side panel for Windows. It names the program that talks to each address, shows how fast, and tells you when one looks like a miner. You can block it right there.</p>
-    <div class="row"><a class="button" href="https://github.com/partilian/netsentry/releases/download/v0.3.0/netsentry-0.3.0-x86_64-windows.zip">Download for Windows</a><a class="button quiet" href="install.html">Install guide</a></div>
-    <p class="fine">Version 0.3.0, 3.2 MB. Windows 11, 64-bit. Free and open source.</p>
+    <div class="row"><a class="button" href="https://github.com/partilian/netsentry/releases/download/v0.4.0/netsentry-0.4.0-x86_64-windows.zip">Download for Windows</a><a class="button quiet" href="install.html">Install guide</a></div>
+    <p class="fine">Version 0.4.0, 3.2 MB. Windows 11, 64-bit. Free and open source.</p>
   </div>
   <div class="stage" aria-hidden="true"><div class="tilt">
     <div class="sheet"><div class="bar"><i></i><i></i><i></i>netsentry connections</div><pre class="console"><u>RISK    PROGRAM             PID    DIR  LOCAL             REMOTE              STATE</u>
@@ -67,7 +67,7 @@ this computer   TCP    127.0.0.1:8080   server.exe    9120</pre></div>
 <section id="features"><div class="wrap">
   <div class="head"><h2>It watches. It does not get in the way.</h2><p>NetSentry changes nothing until you tell it to. Your data stays on your computer.</p></div>
   <div class="bento">
-    <div class="tile wide glow"><h3>A service that never sleeps</h3><p>It starts with Windows and sees short connections and their bytes too. The panel reads from it and needs no special rights.</p>
+    <div class="tile wide glow"><h3>A service that never sleeps</h3><p>It starts with Windows, like the panel, and sees short connections and their bytes too. The panel reads from it and needs no special rights.</p>
       <div class="art"><div class="nodes">
         <div><div class="node"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg></div>Programs<small>and Windows</small></div><i class="wire"></i>
         <div><div class="node on"><svg viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="13" cy="13" r="11.4"/><path d="M13 13V4.5" stroke-linecap="round"/><circle cx="17.6" cy="8.6" r="2.6" fill="var(--a)" stroke="none"/></svg></div>Service<small>collects</small></div><i class="wire"></i>
@@ -107,7 +107,7 @@ this computer   TCP    127.0.0.1:8080   server.exe    9120</pre></div>
 <section id="install"><div class="wrap">
   <div class="head"><h2>Three steps to install</h2></div>
   <ol class="steps">
-    <li><h3>Download and unpack</h3><p>Everything is in one zip file, with no installer.</p><a class="button" href="https://github.com/partilian/netsentry/releases/download/v0.3.0/netsentry-0.3.0-x86_64-windows.zip">Download 0.3.0</a></li>
+    <li><h3>Download and unpack</h3><p>Everything is in one zip file, with no installer.</p><a class="button" href="https://github.com/partilian/netsentry/releases/download/v0.4.0/netsentry-0.4.0-x86_64-windows.zip">Download 0.4.0</a></li>
     <li><h3>Install the service</h3><p>Open a terminal as administrator in the unpacked folder and run:</p><div class="code"><pre tabindex="0"><code>.\netsentry.exe service install</code></pre></div></li>
     <li><h3>Start the panel</h3><p>A thin strip appears at the right edge of the screen. Click it.</p><div class="code"><pre tabindex="0"><code>.\netsentry-panel.exe</code></pre></div></li>
   </ol>
@@ -118,7 +118,7 @@ this computer   TCP    127.0.0.1:8080   server.exe    9120</pre></div>
   <div class="head"><h2>Questions</h2></div>
   <div class="faq">
     <details><summary>Does it block anything?</summary><p>Only what you tell it to. It never blocks a program by itself, and Windows asks for your permission each time. It does not touch firewall rules that it has not made.</p></details>
-    <details><summary>Will it bother me with notifications?</summary><p>It announces each program once, and again only if the risk grows or after the program has been calm for an hour. Programs that you trust or have blocked are not announced. Notifications come while the panel runs.</p></details>
+    <details><summary>Will it bother me with notifications?</summary><p>It announces each program once, and again only if the risk grows or after the program has been calm for an hour. Programs that you trust or have blocked are not announced. Notifications come while the panel runs, and it starts with Windows unless you turn that off.</p></details>
     <details><summary>Does it send my data anywhere?</summary><p>No. The service and the panel send nothing to the network. One option of the commands, <code>--resolve-pools</code>, asks your DNS server about known pools, and only if you add it.</p></details>
     <details><summary>Why does Windows warn about an unknown publisher?</summary><p>The programs are not signed. You can compare the SHA-256 of the file with the one on the release page, or build the programs yourself.</p></details>
     <details><summary>Will it find every miner?</summary><p>No. The list of pools is short. A private pool or a proxy on an unusual port is not recognized, and neither is a program that looks names up on its own, for example over HTTPS.</p></details>
@@ -127,7 +127,7 @@ this computer   TCP    127.0.0.1:8080   server.exe    9120</pre></div>
   </div>
 </div></section>
 
-<section class="end"><div class="wrap"><h2>See who is talking</h2><div class="row"><a class="button" href="https://github.com/partilian/netsentry/releases/download/v0.3.0/netsentry-0.3.0-x86_64-windows.zip">Download for Windows</a><a class="button quiet" href="https://github.com/partilian/netsentry"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>Source code</a></div></div></section>
+<section class="end"><div class="wrap"><h2>See who is talking</h2><div class="row"><a class="button" href="https://github.com/partilian/netsentry/releases/download/v0.4.0/netsentry-0.4.0-x86_64-windows.zip">Download for Windows</a><a class="button quiet" href="https://github.com/partilian/netsentry"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>Source code</a></div></div></section>
 </main>
 <footer class="wrap"><span>&copy; 2026 partilian. GPL, version 2 or later.</span><span><a href="https://github.com/partilian/netsentry">Source code</a><a href="https://github.com/partilian/netsentry/issues">Report a problem</a><a href="install.html">Install guide</a></span></footer>
 <script src="site.js"></script>

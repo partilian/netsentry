@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow, bail};
 use netsentry::blocking::installed_program;
+use netsentry::startup::Startup;
 use tokio::sync::watch;
 use windows_service::service::*;
 use windows_service::service_control_handler::{self, ServiceControlHandlerResult};
@@ -182,7 +183,8 @@ pub fn uninstall() -> Result<()> {
         }
     }
     let _ = std::fs::remove_dir(&folder);
-    Ok(())
+    // The panel of the user who runs this. Other users turn it off themselves.
+    Startup::of_user().remove().context("cannot stop the panel from starting with Windows")
 }
 
 pub fn status() -> Result<()> {

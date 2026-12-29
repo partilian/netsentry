@@ -3,6 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::sync::{Mutex, mpsc};
 
+use netsentry::startup::Startup;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::*;
@@ -24,6 +25,7 @@ const SET_LEVEL: u32 = WM_APP + 1;
 const NOTIFY: u32 = WM_APP + 2;
 const OPEN: usize = 1;
 const QUIT: usize = 2;
+const STARTUP: usize = 3;
 
 type Handler = Box<dyn Fn(Event)>;
 
@@ -33,20 +35,26 @@ static NEXT: Mutex<Option<(Level, String, String)>> = Mutex::new(None);
 thread_local! {
     static HANDLER: RefCell<Option<Handler>> = const { RefCell::new(None) };
     static LEVEL: Cell<Level> = const { Cell::new(Level::Unknown) };
+    /// Whether the menu offers to start with Windows
+    static OFFERS_STARTUP: Cell<bool> = const { Cell::new(false) };
     static RESTARTED: Cell<u32> = const { Cell::new(0) };
 }
 
 pub struct Tray(isize);
 
 impl Tray {
-    pub fn start(on_event: impl Fn(Event) + Send + 'static) -> Option<Tray> {
+    pub fn start(offers_startup: bool, on_event: impl Fn(Event) + Send + 'static) -> Option<Tray> {
         let (ready, window) = mpsc::channel();
         std::thread::spawn(move || {
             HANDLER.set(Some(Box::new(on_event)));
+            OFFERS_STARTUP.set(offers_startup);
             let window = create_window();
             let _ = ready.send(window.as_ref().map(|w| w.0 as isize));
             let Some(window) = window else { return };
             show(window, NIM_ADD);
+            if offers_startup {
+                begin(window);
+            }
             let mut message = MSG::default();
             // SAFETY: an ordinary message loop for the window of this thread.
             unsafe {
@@ -135,10 +143,15 @@ fn send(event: Event) {
 }
 
 fn menu(window: HWND) {
+    let startup = OFFERS_STARTUP.get().then(|| Startup::of_user().is_on());
     // SAFETY: the menu is used and destroyed here.
     let chosen = unsafe {
         let Ok(menu) = CreatePopupMenu() else { return };
         let _ = AppendMenuW(menu, MF_STRING, OPEN, w!("Open"));
+        if let Some(on) = startup {
+            let check = if on { MF_CHECKED } else { MF_UNCHECKED };
+            let _ = AppendMenuW(menu, MF_STRING | check, STARTUP, w!("Start with Windows"));
+        }
         let _ = AppendMenuW(menu, MF_STRING, QUIT, w!("Quit"));
         let mut at = POINT::default();
         let _ = GetCursorPos(&mut at);
@@ -151,7 +164,25 @@ fn menu(window: HWND) {
     match chosen {
         OPEN => send(Event::Open),
         QUIT => send(Event::Quit),
+        STARTUP => turn_startup(window, startup != Some(true)),
         _ => {}
+    }
+}
+
+/// Turns the start with Windows on when the panel runs for the first time.
+fn begin(window: HWND) {
+    let Ok(program) = std::env::current_exe() else { return };
+    // A failure is no news here: the menu shows that it is off.
+    if Startup::of_user().begin(&program).unwrap_or(false) {
+        let text = "So you hear about suspicious connections. To change this, click the icon near the clock with the right button.";
+        notify(window, Level::Calm, "NetSentry now starts with Windows", text);
+    }
+}
+
+fn turn_startup(window: HWND, on: bool) {
+    let result = std::env::current_exe().map_err(Into::into).and_then(|program| Startup::of_user().turn(on, &program));
+    if let Err(error) = result {
+        notify(window, Level::Medium, "NetSentry could not change the start with Windows", &error.message());
     }
 }
 
@@ -182,12 +213,17 @@ fn show(window: HWND, action: NOTIFY_ICON_MESSAGE) {
 }
 
 fn notify(window: HWND, level: Level, title: &str, text: &str) {
+    let sign = match level {
+        Level::High => NIIF_ERROR,
+        Level::Medium => NIIF_WARNING,
+        Level::Calm | Level::Unknown => NIIF_INFO,
+    };
     let mut data = NOTIFYICONDATAW {
         cbSize: size_of::<NOTIFYICONDATAW>() as u32,
         hWnd: window,
         uID: 1,
         uFlags: NIF_INFO,
-        dwInfoFlags: NIIF_RESPECT_QUIET_TIME | if level == Level::High { NIIF_ERROR } else { NIIF_WARNING },
+        dwInfoFlags: NIIF_RESPECT_QUIET_TIME | sign,
         ..Default::default()
     };
     copy(&mut data.szInfoTitle, title);

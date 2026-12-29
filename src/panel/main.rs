@@ -118,10 +118,10 @@ impl Panel {
     fn new(context: &egui::Context, pipe: String) -> Self {
         let icons = look::set_up(context);
         let repaint = context.clone();
-        let feed = Feed::start(pipe, move || repaint.request_repaint());
+        let feed = Feed::start(pipe.clone(), move || repaint.request_repaint());
         let (sender, events) = mpsc::channel();
         let repaint = context.clone();
-        let tray = Tray::start(move |event| {
+        let tray = Tray::start(pipe == PIPE, move |event| {
             let _ = sender.send(event);
             repaint.request_repaint();
         });

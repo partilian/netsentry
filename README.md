@@ -181,7 +181,11 @@ to block or trust a program.
   effects are turned off in its accessibility settings.
 - To quit, click the icon with the right button.
 
-The panel does not start with Windows by itself.
+The first start of the panel also makes it start with Windows, so that notifications
+always come, and says so. To change that, click the icon with the right button and
+choose **Start with Windows**, or use the startup apps in the Settings of Windows. A
+new version takes over when you start it once. `netsentry service uninstall` ends it
+for the user who runs it.
 
 ## Limits
 
