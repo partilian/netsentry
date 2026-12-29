@@ -2,6 +2,7 @@
 name = "netsentry"
 version = "0.1.0"
 edition = "2024"
+license = "GPL-2.0-or-later"
 description = "Shows which program is behind every network connection on Windows"
 
 default-run = "netsentry"

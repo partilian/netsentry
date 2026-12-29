@@ -164,3 +164,9 @@ cargo test -- --ignored
 
 The second command checks the traffic counter against transfers of a known size
 and needs a terminal opened as administrator.
+
+## License
+
+Copyright (C) 2026 partilian. NetSentry is free software under the
+[GNU General Public License](LICENSE), version 2 or, at your option, any later
+version. It comes without any warranty.
