@@ -1,34 +1,15 @@
 //! Reads the pipe of the service, as the panel will.
 
-use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufReader, IsTerminal, Write};
-use std::os::windows::fs::OpenOptionsExt;
-use std::time::Duration;
 
 use anyhow::{Result, bail};
-use windows::Win32::Foundation::ERROR_PIPE_BUSY;
+use netsentry::message::{Message, PIPE, VERSION, connect};
 
-use crate::collector::{Message, VERSION, program_count};
-use crate::{Table, server, size};
-
-pub fn connect(pipe: &str) -> io::Result<File> {
-    /// The server may see who we are but not act in our name.
-    const SECURITY_IDENTIFICATION: u32 = 0x10000;
-    let mut attempts = 0;
-    loop {
-        match OpenOptions::new().read(true).security_qos_flags(SECURITY_IDENTIFICATION).open(pipe) {
-            // Between two readers there is a moment without a free instance.
-            Err(e) if e.raw_os_error() == Some(ERROR_PIPE_BUSY.0 as i32) && attempts < 20 => {
-                attempts += 1;
-                std::thread::sleep(Duration::from_millis(50));
-            }
-            other => return other,
-        }
-    }
-}
+use crate::collector::program_count;
+use crate::{Table, size};
 
 pub fn watch(json: bool, count: Option<u64>) -> Result<()> {
-    let pipe = match connect(server::PIPE) {
+    let pipe = match connect(PIPE) {
         Ok(pipe) => pipe,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
             bail!("the service is not running; install it with \"netsentry service install\"")

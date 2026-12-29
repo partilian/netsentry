@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
-use serde::{Deserialize, Serialize};
+use netsentry::message::{ConnectionInfo, Message, PortInfo, ProgramInfo, VERSION};
 
 use crate::net::{self, Direction, Protocol};
 use crate::pools::Pools;
@@ -13,64 +13,10 @@ use crate::process::{Processes, Program};
 use crate::risk;
 use crate::traffic::{Bytes, Flow, Session};
 
-/// Increases when a change breaks existing readers. New fields do not.
-pub const VERSION: u32 = 1;
 /// UDP has no connections, so a flow counts as one until it is silent for this long.
 const UDP_SILENCE: Duration = Duration::from_secs(30);
 const DNS_INTERVAL: Duration = Duration::from_secs(10);
 const RETRY_INTERVAL: Duration = Duration::from_secs(30);
-
-/// The whole state at one moment. The pipe carries one of these per line.
-#[derive(Debug, Serialize, Deserialize)]
-pub struct Message {
-    pub version: u32,
-    /// Milliseconds since 1970, UTC
-    pub time_ms: u64,
-    /// Why there are no traffic numbers, if so
-    pub traffic_error: Option<String>,
-    pub connections: Vec<ConnectionInfo>,
-    pub programs: Vec<ProgramInfo>,
-    pub ports: Vec<PortInfo>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct ConnectionInfo {
-    pub protocol: String,
-    pub direction: String,
-    pub local: String,
-    pub remote_ip: String,
-    pub remote_port: u16,
-    pub state: String,
-    pub pid: u32,
-    pub program: String,
-    pub path: Option<String>,
-    pub sent_per_second: u64,
-    pub received_per_second: u64,
-    /// "medium" or "high"; nothing for ordinary connections
-    pub risk: Option<String>,
-    pub reason: Option<String>,
-}
-
-/// Traffic of a program since the collection started.
-#[derive(Debug, Serialize, Deserialize)]
-pub struct ProgramInfo {
-    pub program: String,
-    pub path: Option<String>,
-    pub sent: u64,
-    pub received: u64,
-    pub sent_per_second: u64,
-    pub received_per_second: u64,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct PortInfo {
-    pub protocol: String,
-    pub local: String,
-    pub reachable: bool,
-    pub pid: u32,
-    pub program: String,
-    pub path: Option<String>,
-}
 
 struct UdpFlow {
     program: Program,

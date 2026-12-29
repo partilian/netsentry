@@ -1,0 +1,5 @@
+[package]
+name = "webbrowser"
+version = "1.0.5"
+edition = "2024"
+publish = false

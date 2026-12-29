@@ -68,7 +68,7 @@ fn serve() -> Result<()> {
         })
     };
     report(ServiceState::StartPending, ServiceExitCode::NO_ERROR)?;
-    let settings = server::Settings { pipe: server::PIPE.into(), session: "NetSentry service", log };
+    let settings = server::Settings { pipe: netsentry::message::PIPE.into(), session: "NetSentry service", log };
     let result = server::run(settings, stopped, || {
         if let Err(error) = report(ServiceState::Running, ServiceExitCode::NO_ERROR) {
             log(&format!("cannot report the state: {error}"));

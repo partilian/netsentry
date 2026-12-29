@@ -3,9 +3,17 @@
 NetSentry shows which program is behind every network connection of a Windows
 computer and points out connections to mining pools.
 
-So far there are console commands and a background service that collects all the
-time. NetSentry only reads and never blocks anything. The side panel, alerts,
-history and blocking are not written yet.
+There are console commands, a background service that collects all the time, and
+a panel at the edge of the screen. NetSentry only reads and never blocks
+anything. Pop-up alerts, countries of addresses, history and blocking are not
+written yet.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/panel-dark.png"><img src="docs/panel-light.png" alt="The panel: a list of programs with a suspicious one on top, and the details of its connection" width="704"></picture>
+
+The programs and addresses in the picture are invented.
+
+This is an early version for Windows 11, and there is no download yet: see
+[Build](#build).
 
 ## Commands
 
@@ -91,6 +99,28 @@ connections of all its users. Nobody can write to it or open it over the
 network. Up to 16 readers can connect; a slow one misses states and does not
 hold up the others.
 
+## The panel
+
+Start `netsentry-panel.exe`. It needs the service but no administrator rights.
+
+- A thin strip stays at the right edge of the main screen. It is green when all is
+  calm, yellow for medium risk, red for high risk and grey without data. The icon
+  near the clock has the same color. The strip grows under the cursor and goes away
+  while a film, a game or a presentation fills the screen.
+- A click on the strip or on the icon opens the panel: current speeds and the
+  programs that have connections. A click on a program shows its connections;
+  suspicious programs come first and are open already.
+- An arrow to the right marks an outgoing connection, one to the left an incoming.
+- The fastest programs move up every five seconds, but while the cursor is over
+  the list everything keeps its place.
+- A click on a connection shows the reason, the state, the PID and the file.
+- The panel hides when the cursor leaves it, unless it is pinned.
+- Colors follow the light or dark theme of Windows. Motion stops when animation
+  effects are turned off in its accessibility settings.
+- To quit, click the icon with the right button.
+
+The panel does not start with Windows by itself.
+
 ## Limits
 
 - The built-in pool list is short. A private pool or a proxy on an unusual port
@@ -102,7 +132,6 @@ hold up the others.
 - Windows does not list remote addresses for UDP. Only `traffic` sees them.
 - `ports` does not look at the firewall, which may block a port shown as
   reachable from the network.
-
 - Windows reports traffic up to a second late. The bytes of a program that ran
   for less than that may be counted under `(exited)`.
 - Programs that look names up on their own, for example over HTTPS, hide them
@@ -116,9 +145,9 @@ Install Rust and run:
 cargo build --release
 ```
 
-The program is `target\release\netsentry.exe`. Some libraries are held back so
-that the GNU toolchain works without MinGW, so keep `Cargo.lock` and do not run
-`cargo update`.
+The programs are `netsentry.exe` and `netsentry-panel.exe` in `target\release`.
+Some libraries are held back so that the GNU toolchain works without MinGW, so
+keep `Cargo.lock` and do not run `cargo update`.
 
 A plain build contains the folder names of your computer, and with them your
 Windows user name. To build a program for others, use the script, which leaves

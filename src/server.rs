@@ -18,8 +18,8 @@ use windows::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
 use windows::core::w;
 
 use crate::collector::Collector;
+use netsentry::message::PIPE;
 
-pub const PIPE: &str = r"\\.\pipe\netsentry";
 const INTERVAL: Duration = Duration::from_secs(1);
 const READERS: usize = 16;
 /// A reader that takes no data for this long is disconnected.
@@ -163,8 +163,7 @@ pub fn serve_in_terminal() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::client::connect;
-    use crate::collector::{Message, VERSION};
+    use netsentry::message::{Message, VERSION, connect};
     use std::io::{BufRead, BufReader, Write};
     use std::net::{TcpListener, TcpStream};
 
