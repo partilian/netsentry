@@ -1,0 +1,27 @@
+[package]
+name = "netsentry"
+version = "0.1.0"
+edition = "2024"
+description = "Shows which program is behind every network connection on Windows"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions"] }
+# These versions ship their own import libraries. Newer ones need dlltool and an
+# assembler, which the Rust GNU toolchain does not include.
+ferrisetw = "=1.2.0"
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_Dns",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinSock",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+] }
+
+[profile.release]
+lto = "thin"
+strip = true
