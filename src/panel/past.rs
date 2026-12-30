@@ -180,7 +180,7 @@ fn contact_row(ui: &mut Ui, program: &Program, contact: &Contact, trusted: bool)
     let end = ui.painter().text(at, Align2::RIGHT_CENTER, size, regular(12.0), palette.text).left() - 8.0;
     let ip = if contact.remote_ip.contains(':') { format!("[{}]", contact.remote_ip) } else { contact.remote_ip.clone() };
     let line = if contact.direction == "in" { format!("← {ip}, our port {}", contact.port) } else { format!("→ {ip}:{}", contact.port) };
-    cut_text(ui, pos2(area.left() + 24.0, middle), line, regular(13.0), palette.text, end);
+    crate::address_text(ui, pos2(area.left() + 24.0, middle), line, text::country(&contact.remote_ip), end);
     let mut about = format!(
         "{}, from {} to {}\nSent {}, received {}",
         contact.protocol,

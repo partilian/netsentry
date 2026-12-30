@@ -6,7 +6,7 @@ use anyhow::{Result, bail};
 use netsentry::message::{Message, PIPE, VERSION, connect};
 
 use crate::collector::program_count;
-use crate::{Table, size};
+use crate::{Table, country_of, size};
 
 pub fn watch(json: bool, count: Option<u64>) -> Result<()> {
     let pipe = match connect(PIPE) {
@@ -45,7 +45,7 @@ fn render(message: &Message) -> String {
     if let Some(error) = &message.traffic_error {
         text += &format!("no traffic numbers: {error}\n");
     }
-    let mut table = Table::new(&["RISK", "PROGRAM", "PROTO", "DIR", "REMOTE", "SENT/S", "RECEIVED/S", "REASON"]);
+    let mut table = Table::new(&["RISK", "PROGRAM", "PROTO", "DIR", "REMOTE", "COUNTRY", "SENT/S", "RECEIVED/S", "REASON"]);
     for c in message.connections.iter().take(20) {
         table.row([
             c.risk.clone().unwrap_or("-".into()),
@@ -57,6 +57,7 @@ fn render(message: &Message) -> String {
             } else {
                 format!("{}:{}", c.remote_ip, c.remote_port)
             },
+            country_of(&c.remote_ip),
             size(c.sent_per_second),
             size(c.received_per_second),
             c.reason.clone().unwrap_or("-".into()),

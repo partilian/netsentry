@@ -117,6 +117,7 @@ Click the strip or the icon to open the panel.
 - Every program is there once, with the number of its connections and its speed.
   Suspicious ones come first and are open already.
 - An arrow to the right marks an outgoing connection, one to the left an incoming.
+- An address on the internet has its country next to it.
 - The fastest programs move up every five seconds, but while the cursor is over the
   list everything keeps its place.
 - The panel hides when the cursor leaves it. The pin at the top keeps it open.
@@ -169,6 +170,9 @@ yourself:
   everything else.
 - **Is the processor busy?** Mining needs a lot of computing. Find the **PID** in the
   Task Manager.
+
+- **Does the country make sense?** It is a hint only: large services answer from many
+  countries, and a miner can use a server anywhere.
 
 If you do not trust it, block it first and look for an answer then. NetSentry does not
 remove programs; use your antivirus for that.
@@ -376,6 +380,8 @@ up.
 - Connections that open and close within a second may not be listed. Their bytes still
   count.
 - Traffic within the computer is left out.
+- The country of an address can be wrong or unknown. It comes from a database inside the
+  program, which is as old as the release. No address is sent to anybody to find it.
 - Everybody who is logged on to the computer can read what the service reports and
   remembers, for all its users. It cannot be opened over the network.
 

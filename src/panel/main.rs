@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Align, Align2, Color32, Layout, Rect, RichText, Sense, Stroke, Ui, UiBuilder, pos2, vec2};
 use netsentry::blocking::is_vital;
+use netsentry::country;
 use netsentry::message::{ConnectionInfo, Message, PIPE};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::Win32::Foundation::HWND;
@@ -497,6 +498,7 @@ impl Panel {
         egui::Grid::new("details").num_columns(2).spacing([10.0, 4.0]).show(ui, |ui| {
             for (name, value) in [
                 ("Address", address(c)),
+                ("Country", place(&c.remote_ip)),
                 ("Direction", format!("{direction}, {}", c.protocol)),
                 ("State", text::state(&c.state).to_string()),
                 ("Local port", c.local.rsplit(':').next().unwrap_or_default().to_string()),
@@ -716,6 +718,28 @@ fn cut_text(ui: &Ui, at: egui::Pos2, text: String, font: egui::FontId, color: Co
     ui.painter().galley(at - vec2(0.0, line.size().y / 2.0), line, color);
 }
 
+/// An address and its country, which gives way first when there is little room.
+fn address_text(ui: &Ui, at: egui::Pos2, address: String, country: Option<&str>, right: f32) {
+    let palette = Palette::of(ui.ctx());
+    let width = ui.painter().layout_no_wrap(address.clone(), regular(13.0), palette.text).size().x;
+    cut_text(ui, at, address, regular(13.0), palette.text, right);
+    let left = at.x + width + 8.0;
+    if let Some(country) = country
+        && right - left > 24.0
+    {
+        cut_text(ui, pos2(left, at.y), country.to_string(), regular(12.0), palette.faint, right);
+    }
+}
+
+/// Where an address is, for the details.
+fn place(ip: &str) -> String {
+    match text::country(ip) {
+        Some(name) => name.into(),
+        None if ip.parse().is_ok_and(country::is_local) => "none, it is in the local network".into(),
+        None => "unknown".into(),
+    }
+}
+
 /// Points to the right, and down when `open` has gone from 0 to 1.
 fn arrow_tip(ui: &Ui, at: egui::Pos2, open: f32) {
     let turn = egui::emath::Rot2::from_angle(open * std::f32::consts::FRAC_PI_2);
@@ -748,7 +772,10 @@ fn program_row(ui: &mut Ui, id: egui::Id, group: &Group, mark: Option<&str>, ope
         end = painter.text(pos2(right, second), Align2::RIGHT_CENTER, word, strong(12.0), color).left() - 8.0;
     }
     let mut about = match group.rows.as_slice() {
-        [only] => format!("{} {}", arrow(only), address(only)),
+        [only] => {
+            let country = text::country(&only.remote_ip).map_or(String::new(), |name| format!(", {name}"));
+            format!("{} {}{country}", arrow(only), address(only))
+        }
         rows => text::count(rows.len(), "connection"),
     };
     if let Some(folder) = &group.folder {
@@ -771,7 +798,7 @@ fn connection_row(ui: &mut Ui, id: egui::Id, c: &ConnectionInfo, chosen: bool) -
         end = ui.painter().text(at, Align2::RIGHT_CENTER, text::speed(total), regular(12.0), palette.text).left() - 8.0;
     }
     let line = format!("{} {}", arrow(c), address(c));
-    cut_text(ui, pos2(area.left() + 24.0, middle), line, regular(13.0), palette.text, end);
+    address_text(ui, pos2(area.left() + 24.0, middle), line, text::country(&c.remote_ip), end);
     response
 }
 

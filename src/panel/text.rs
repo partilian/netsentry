@@ -26,6 +26,11 @@ pub fn addresses(number: usize) -> String {
     format!("{number} address{}", if number == 1 { "" } else { "es" })
 }
 
+/// The country of an address in words.
+pub fn country(ip: &str) -> Option<&'static str> {
+    netsentry::country::name(ip.parse().ok()?)
+}
+
 /// The service gives reasons in lower case.
 pub fn reason(text: &str) -> String {
     let mut letters = text.chars();

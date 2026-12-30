@@ -7,7 +7,7 @@ There are console commands, a background service that collects all the time, and
 a panel at the edge of the screen that notifies you of suspicious connections.
 You can block a program with the Windows Firewall and undo it; NetSentry never
 blocks anything by itself. The service remembers for 7 days who talked to whom.
-Countries of addresses are not written yet.
+Every address on the internet comes with its country, without asking anybody online.
 
 **[partilian.github.io/netsentry](https://partilian.github.io/netsentry/)** has a demo that
 you can alarm, and the [user guide](https://partilian.github.io/netsentry/guide.html).
@@ -146,6 +146,21 @@ is a JSON object:
 - The history needs traffic numbers, so connections without any traffic are missing.
 - A power failure loses the last five minutes.
 - `netsentry service uninstall` deletes it.
+
+## Countries
+
+The panel, `connections`, `watch` and `history --program` show the country of an
+address. It comes from a database inside the program, so NetSentry sends no address
+to anybody.
+
+- The country is where the server seems to be. Large services answer from many
+  countries under one address, so take it as a hint. It never changes the risk.
+- Local addresses have no country, and some others are unknown.
+- The data is as old as the release. A new release brings new data.
+
+The database is `server-country` of
+[ip-location-db](https://github.com/sapics/ip-location-db), in the public domain
+(PDDL). `tools/countries.py` turns it into `data/countries.bin`.
 
 ## The service
 

@@ -1,17 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1144 230" width="1144" height="230" role="img" aria-label="every connection and its program">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1220 230" width="1220" height="230" role="img" aria-label="every connection and its program">
 <style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono","Liberation Mono",monospace;fill:#c9d1d9;white-space:pre}.p{fill:#7ee787}.c{fill:#fff;font-weight:600}.t{fill:#8b949e;font-size:13px}.r{fill:#ff7b72}.y{fill:#e3b341}.m{fill:#8b949e}</style>
-<rect x=".5" y=".5" width="1143" height="229" rx="10" fill="#0d1117" stroke="#30363d"/>
-<path d="M1 34.5H1143" stroke="#30363d"/>
+<rect x=".5" y=".5" width="1219" height="229" rx="10" fill="#0d1117" stroke="#30363d"/>
+<path d="M1 34.5H1219" stroke="#30363d"/>
 <circle cx="18" cy="17.5" r="5.5" fill="#30363d"/>
 <circle cx="36" cy="17.5" r="5.5" fill="#30363d"/>
 <circle cx="54" cy="17.5" r="5.5" fill="#30363d"/>
-<text class="t" x="572.0" y="22" text-anchor="middle">every connection and its program</text>
+<text class="t" x="610.0" y="22" text-anchor="middle">every connection and its program</text>
 <text x="18" y="65" xml:space="preserve"><tspan class="p">PS C:\netsentry&gt; </tspan><tspan class="c">.\netsentry.exe connections</tspan></text>
-<text x="18" y="85" xml:space="preserve"><tspan class="m">RISK    PROGRAM             PID   DIR  LOCAL           REMOTE              STATE        PATH</tspan></text>
-<text x="18" y="105" xml:space="preserve"><tspan class="r">HIGH</tspan><tspan>    updater-helper.exe  4321  out  10.0.0.5:50123  203.0.113.7:10128   established  C:\Program Files\Example\updater-helper.exe</tspan></text>
-<text x="18" y="125" xml:space="preserve"><tspan class="y">MEDIUM</tspan><tspan>  tool.exe            5120  out  10.0.0.5:50177  198.51.100.20:3333  established  C:\Program Files\Example\tool.exe</tspan></text>
-<text x="18" y="145" xml:space="preserve"><tspan>-       browser.exe         8812  out  10.0.0.5:50210  192.0.2.23:443      established  C:\Program Files\Example\browser.exe</tspan></text>
-<text x="18" y="165" xml:space="preserve"><tspan>-       browser.exe         8812  out  10.0.0.5:50211  192.0.2.19:443      established  C:\Program Files\Example\browser.exe</tspan></text>
-<text x="18" y="185" xml:space="preserve"><tspan>-       mail.exe            2204  out  10.0.0.5:50031  192.0.2.60:993      established  C:\Program Files\Example\mail.exe</tspan></text>
-<text x="18" y="205" xml:space="preserve"><tspan>-       sshd.exe            3040  in   10.0.0.5:22     192.0.2.77:51544    established  -</tspan></text>
+<text x="18" y="85" xml:space="preserve"><tspan class="m">RISK    PROGRAM             PID   DIR  LOCAL           REMOTE              COUNTRY  STATE        PATH</tspan></text>
+<text x="18" y="105" xml:space="preserve"><tspan class="r">HIGH</tspan><tspan>    updater-helper.exe  4321  out  10.0.0.5:50123  203.0.113.7:10128   NL       established  C:\Program Files\Example\updater-helper.exe</tspan></text>
+<text x="18" y="125" xml:space="preserve"><tspan class="y">MEDIUM</tspan><tspan>  tool.exe            5120  out  10.0.0.5:50177  198.51.100.20:3333  SG       established  C:\Program Files\Example\tool.exe</tspan></text>
+<text x="18" y="145" xml:space="preserve"><tspan>-       browser.exe         8812  out  10.0.0.5:50210  192.0.2.23:443      US       established  C:\Program Files\Example\browser.exe</tspan></text>
+<text x="18" y="165" xml:space="preserve"><tspan>-       browser.exe         8812  out  10.0.0.5:50211  192.0.2.19:443      DE       established  C:\Program Files\Example\browser.exe</tspan></text>
+<text x="18" y="185" xml:space="preserve"><tspan>-       mail.exe            2204  out  10.0.0.5:50031  192.0.2.60:993      IE       established  C:\Program Files\Example\mail.exe</tspan></text>
+<text x="18" y="205" xml:space="preserve"><tspan>-       sshd.exe            3040  in   10.0.0.5:22     192.0.2.77:51544    IE       established  -</tspan></text>
 </svg>

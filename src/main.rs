@@ -20,7 +20,7 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand};
 use netsentry::blocking::{EXIT_FIREWALL_OFF, same_path};
-use netsentry::history;
+use netsentry::{country, history};
 
 use firewall::Outcome;
 use net::{Connection, Direction, Protocol};
@@ -300,14 +300,15 @@ fn show_history(days: u64, program: Option<&str>, json: bool) -> Result<()> {
     }
     for p in programs {
         println!("{}\n", p.path.unwrap_or(p.name));
-        let mut table = Table::new(&["RISK", "PROTO", "DIR", "ADDRESS", "PORT", "FIRST", "LAST", "SENT", "RECEIVED"]);
+        let mut table = Table::new(&["RISK", "PROTO", "DIR", "ADDRESS", "PORT", "COUNTRY", "FIRST", "LAST", "SENT", "RECEIVED"]);
         for c in p.contacts {
             table.row([
                 risk(&c.totals),
                 c.protocol,
                 c.direction,
-                c.remote_ip,
+                c.remote_ip.clone(),
                 c.port.to_string(),
+                country_of(&c.remote_ip),
                 history::when(c.totals.first),
                 history::when(c.totals.last),
                 size(c.totals.sent),
@@ -318,6 +319,11 @@ fn show_history(days: u64, program: Option<&str>, json: bool) -> Result<()> {
         println!();
     }
     Ok(())
+}
+
+/// Two letters, or a dash for addresses without a country.
+fn country_of(ip: &str) -> String {
+    ip.parse().ok().and_then(country::code).unwrap_or("-").into()
 }
 
 /// Connections with their programs. Taken before any DNS work, which can take long
@@ -345,7 +351,7 @@ fn connections(all: bool, pools: &PoolArgs) -> Result<ExitCode> {
         let risk = std::cmp::Reverse(finding.as_ref().map(|f| f.risk));
         (risk, program.name.to_lowercase(), c.pid, c.remote)
     });
-    let mut table = Table::new(&["RISK", "PROGRAM", "PID", "DIR", "LOCAL", "REMOTE", "STATE", "PATH"]);
+    let mut table = Table::new(&["RISK", "PROGRAM", "PID", "DIR", "LOCAL", "REMOTE", "COUNTRY", "STATE", "PATH"]);
     for (c, program, finding) in rows {
         table.row([
             finding.map_or("-", |f| f.risk.name()).into(),
@@ -354,6 +360,7 @@ fn connections(all: bool, pools: &PoolArgs) -> Result<ExitCode> {
             c.direction.name().into(),
             c.local.to_string(),
             c.remote.to_string(),
+            country::code(c.remote.ip()).unwrap_or("-").into(),
             c.state.into(),
             program.path.unwrap_or("-".into()),
         ]);
