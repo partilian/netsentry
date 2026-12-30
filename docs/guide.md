@@ -63,10 +63,10 @@ You need Windows 11, 64-bit, and an administrator account.
 PowerShell:
 
 ```
-Invoke-WebRequest https://github.com/partilian/netsentry/releases/download/v0.5.0/netsentry-0.5.0-x86_64-windows.zip -OutFile netsentry.zip
+Invoke-WebRequest https://github.com/partilian/netsentry/releases/download/v0.6.0/netsentry-0.6.0-x86_64-windows.zip -OutFile netsentry.zip
 Get-FileHash netsentry.zip
 Expand-Archive netsentry.zip .
-cd netsentry-0.5.0-x86_64-windows
+cd netsentry-0.6.0-x86_64-windows
 ```
 
 Compare the hash with the SHA-256 on the release page. The programs are not signed, so
@@ -295,12 +295,12 @@ toolchain of Rust is enough, without Visual Studio:
 
 ```
 rustup toolchain install stable-x86_64-pc-windows-gnu
-git clone --branch v0.5.0 https://github.com/partilian/netsentry
+git clone --branch v0.6.0 https://github.com/partilian/netsentry
 cd netsentry
 cargo +stable-x86_64-pc-windows-gnu build --release --locked
 ```
 
-The programs are in `target\release`. Leave out `--branch v0.5.0` to get the newest state
+The programs are in `target\release`. Leave out `--branch v0.6.0` to get the newest state
 instead of the release. Do not run `cargo update`: some libraries are held back so that
 they build without more tools.
 
